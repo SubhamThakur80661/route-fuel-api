@@ -1,0 +1,167 @@
+{
+  "info": {
+    "description": "Minimum-cost fuel-stop planning for US driving routes. Start the server with `python manage.py runserver`, then run these requests.",
+    "name": "Route Fuel API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "url": {
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "health",
+            ""
+          ],
+          "raw": "{{base_url}}/api/health/"
+        }
+      }
+    },
+    {
+      "name": "Plan route \u2014 Dallas to Chicago (defaults)",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\"\n}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "url": {
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route-fuel",
+            ""
+          ],
+          "raw": "{{base_url}}/api/route-fuel/"
+        }
+      }
+    },
+    {
+      "name": "Plan route \u2014 Seattle to Denver (long haul)",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Denver, CO\"\n}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "url": {
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route-fuel",
+            ""
+          ],
+          "raw": "{{base_url}}/api/route-fuel/"
+        }
+      }
+    },
+    {
+      "name": "Plan route \u2014 coordinates + custom vehicle",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"32.7763,-96.7969\",\n  \"finish\": \"41.8756,-87.6244\",\n  \"range_miles\": 400,\n  \"mpg\": 8,\n  \"corridor_miles\": 8\n}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "url": {
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route-fuel",
+            ""
+          ],
+          "raw": "{{base_url}}/api/route-fuel/"
+        }
+      }
+    },
+    {
+      "name": "Plan route \u2014 short trip, no stops needed",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York, NY\",\n  \"finish\": \"Boston, MA\"\n}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "url": {
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route-fuel",
+            ""
+          ],
+          "raw": "{{base_url}}/api/route-fuel/"
+        }
+      }
+    },
+    {
+      "name": "Plan route \u2014 infeasible (tiny tank)",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Denver, CO\",\n  \"range_miles\": 80\n}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "url": {
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route-fuel",
+            ""
+          ],
+          "raw": "{{base_url}}/api/route-fuel/"
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    }
+  ]
+}
