@@ -1,0 +1,3012 @@
+[
+{
+"name": "New York",
+"state": "NY",
+"lat": 40.71,
+"lng": -74.01,
+"population": 8336000
+},
+{
+"name": "Los Angeles",
+"state": "CA",
+"lat": 34.05,
+"lng": -118.24,
+"population": 3899000
+},
+{
+"name": "Chicago",
+"state": "IL",
+"lat": 41.88,
+"lng": -87.63,
+"population": 2746000
+},
+{
+"name": "Houston",
+"state": "TX",
+"lat": 29.76,
+"lng": -95.37,
+"population": 2304000
+},
+{
+"name": "Phoenix",
+"state": "AZ",
+"lat": 33.45,
+"lng": -112.07,
+"population": 1624000
+},
+{
+"name": "Philadelphia",
+"state": "PA",
+"lat": 39.95,
+"lng": -75.17,
+"population": 1604000
+},
+{
+"name": "San Antonio",
+"state": "TX",
+"lat": 29.42,
+"lng": -98.49,
+"population": 1434000
+},
+{
+"name": "San Diego",
+"state": "CA",
+"lat": 32.72,
+"lng": -117.16,
+"population": 1387000
+},
+{
+"name": "Dallas",
+"state": "TX",
+"lat": 32.78,
+"lng": -96.8,
+"population": 1304000
+},
+{
+"name": "San Jose",
+"state": "CA",
+"lat": 37.34,
+"lng": -121.89,
+"population": 1013000
+},
+{
+"name": "Austin",
+"state": "TX",
+"lat": 30.27,
+"lng": -97.74,
+"population": 961000
+},
+{
+"name": "Jacksonville",
+"state": "FL",
+"lat": 30.33,
+"lng": -81.66,
+"population": 950000
+},
+{
+"name": "Fort Worth",
+"state": "TX",
+"lat": 32.76,
+"lng": -97.33,
+"population": 918000
+},
+{
+"name": "Columbus",
+"state": "OH",
+"lat": 39.96,
+"lng": -83.0,
+"population": 905000
+},
+{
+"name": "Indianapolis",
+"state": "IN",
+"lat": 39.77,
+"lng": -86.16,
+"population": 877000
+},
+{
+"name": "Charlotte",
+"state": "NC",
+"lat": 35.23,
+"lng": -80.84,
+"population": 874000
+},
+{
+"name": "San Francisco",
+"state": "CA",
+"lat": 37.77,
+"lng": -122.42,
+"population": 874000
+},
+{
+"name": "Seattle",
+"state": "WA",
+"lat": 47.61,
+"lng": -122.33,
+"population": 737000
+},
+{
+"name": "Denver",
+"state": "CO",
+"lat": 39.74,
+"lng": -104.99,
+"population": 715000
+},
+{
+"name": "Washington",
+"state": "DC",
+"lat": 38.91,
+"lng": -77.04,
+"population": 689000
+},
+{
+"name": "Nashville",
+"state": "TN",
+"lat": 36.16,
+"lng": -86.78,
+"population": 689000
+},
+{
+"name": "El Paso",
+"state": "TX",
+"lat": 31.76,
+"lng": -106.49,
+"population": 678000
+},
+{
+"name": "Boston",
+"state": "MA",
+"lat": 42.36,
+"lng": -71.06,
+"population": 676000
+},
+{
+"name": "Oklahoma City",
+"state": "OK",
+"lat": 35.47,
+"lng": -97.52,
+"population": 655000
+},
+{
+"name": "Portland",
+"state": "OR",
+"lat": 45.52,
+"lng": -122.68,
+"population": 653000
+},
+{
+"name": "Las Vegas",
+"state": "NV",
+"lat": 36.17,
+"lng": -115.14,
+"population": 642000
+},
+{
+"name": "Detroit",
+"state": "MI",
+"lat": 42.33,
+"lng": -83.05,
+"population": 639000
+},
+{
+"name": "Memphis",
+"state": "TN",
+"lat": 35.15,
+"lng": -90.05,
+"population": 633000
+},
+{
+"name": "Louisville",
+"state": "KY",
+"lat": 38.25,
+"lng": -85.76,
+"population": 617000
+},
+{
+"name": "Baltimore",
+"state": "MD",
+"lat": 39.29,
+"lng": -76.61,
+"population": 586000
+},
+{
+"name": "Milwaukee",
+"state": "WI",
+"lat": 43.04,
+"lng": -87.91,
+"population": 577000
+},
+{
+"name": "Albuquerque",
+"state": "NM",
+"lat": 35.08,
+"lng": -106.65,
+"population": 564000
+},
+{
+"name": "Tucson",
+"state": "AZ",
+"lat": 32.22,
+"lng": -110.97,
+"population": 542000
+},
+{
+"name": "Fresno",
+"state": "CA",
+"lat": 36.74,
+"lng": -119.79,
+"population": 542000
+},
+{
+"name": "Sacramento",
+"state": "CA",
+"lat": 38.58,
+"lng": -121.49,
+"population": 524000
+},
+{
+"name": "Kansas City",
+"state": "MO",
+"lat": 39.1,
+"lng": -94.58,
+"population": 508000
+},
+{
+"name": "Mesa",
+"state": "AZ",
+"lat": 33.42,
+"lng": -111.83,
+"population": 504000
+},
+{
+"name": "Atlanta",
+"state": "GA",
+"lat": 33.75,
+"lng": -84.39,
+"population": 498000
+},
+{
+"name": "Colorado Springs",
+"state": "CO",
+"lat": 38.83,
+"lng": -104.82,
+"population": 478000
+},
+{
+"name": "Omaha",
+"state": "NE",
+"lat": 41.26,
+"lng": -95.93,
+"population": 478000
+},
+{
+"name": "Raleigh",
+"state": "NC",
+"lat": 35.78,
+"lng": -78.64,
+"population": 467000
+},
+{
+"name": "Long Beach",
+"state": "CA",
+"lat": 33.77,
+"lng": -118.19,
+"population": 466000
+},
+{
+"name": "Virginia Beach",
+"state": "VA",
+"lat": 36.85,
+"lng": -75.98,
+"population": 457000
+},
+{
+"name": "Miami",
+"state": "FL",
+"lat": 25.76,
+"lng": -80.19,
+"population": 443000
+},
+{
+"name": "Oakland",
+"state": "CA",
+"lat": 37.8,
+"lng": -122.27,
+"population": 433000
+},
+{
+"name": "Minneapolis",
+"state": "MN",
+"lat": 44.98,
+"lng": -93.27,
+"population": 430000
+},
+{
+"name": "Tulsa",
+"state": "OK",
+"lat": 36.15,
+"lng": -95.99,
+"population": 413000
+},
+{
+"name": "Bakersfield",
+"state": "CA",
+"lat": 35.37,
+"lng": -119.02,
+"population": 404000
+},
+{
+"name": "Tampa",
+"state": "FL",
+"lat": 27.95,
+"lng": -82.46,
+"population": 400000
+},
+{
+"name": "Wichita",
+"state": "KS",
+"lat": 37.69,
+"lng": -97.34,
+"population": 397000
+},
+{
+"name": "Arlington",
+"state": "TX",
+"lat": 32.74,
+"lng": -97.11,
+"population": 394000
+},
+{
+"name": "Aurora",
+"state": "CO",
+"lat": 39.73,
+"lng": -104.83,
+"population": 386000
+},
+{
+"name": "New Orleans",
+"state": "LA",
+"lat": 29.95,
+"lng": -90.07,
+"population": 384000
+},
+{
+"name": "Cleveland",
+"state": "OH",
+"lat": 41.5,
+"lng": -81.69,
+"population": 373000
+},
+{
+"name": "Honolulu",
+"state": "HI",
+"lat": 21.31,
+"lng": -157.86,
+"population": 350000
+},
+{
+"name": "Anaheim",
+"state": "CA",
+"lat": 33.84,
+"lng": -117.91,
+"population": 346000
+},
+{
+"name": "Lexington",
+"state": "KY",
+"lat": 38.04,
+"lng": -84.5,
+"population": 323000
+},
+{
+"name": "Henderson",
+"state": "NV",
+"lat": 36.04,
+"lng": -115.98,
+"population": 322000
+},
+{
+"name": "Stockton",
+"state": "CA",
+"lat": 37.96,
+"lng": -121.29,
+"population": 320000
+},
+{
+"name": "Corpus Christi",
+"state": "TX",
+"lat": 27.8,
+"lng": -97.4,
+"population": 317000
+},
+{
+"name": "Riverside",
+"state": "CA",
+"lat": 33.95,
+"lng": -117.4,
+"population": 314000
+},
+{
+"name": "Saint Paul",
+"state": "MN",
+"lat": 44.95,
+"lng": -93.09,
+"population": 311000
+},
+{
+"name": "Newark",
+"state": "NJ",
+"lat": 40.74,
+"lng": -74.17,
+"population": 311000
+},
+{
+"name": "Santa Ana",
+"state": "CA",
+"lat": 33.75,
+"lng": -117.87,
+"population": 310000
+},
+{
+"name": "Cincinnati",
+"state": "OH",
+"lat": 39.1,
+"lng": -84.51,
+"population": 309000
+},
+{
+"name": "Orlando",
+"state": "FL",
+"lat": 28.54,
+"lng": -81.38,
+"population": 307000
+},
+{
+"name": "Irvine",
+"state": "CA",
+"lat": 33.68,
+"lng": -117.83,
+"population": 307000
+},
+{
+"name": "St. Louis",
+"state": "MO",
+"lat": 38.63,
+"lng": -90.2,
+"population": 302000
+},
+{
+"name": "Pittsburgh",
+"state": "PA",
+"lat": 40.44,
+"lng": -79.99,
+"population": 302000
+},
+{
+"name": "Greensboro",
+"state": "NC",
+"lat": 36.07,
+"lng": -79.79,
+"population": 299000
+},
+{
+"name": "Jersey City",
+"state": "NJ",
+"lat": 40.72,
+"lng": -74.04,
+"population": 292000
+},
+{
+"name": "Anchorage",
+"state": "AK",
+"lat": 61.22,
+"lng": -149.9,
+"population": 291000
+},
+{
+"name": "Lincoln",
+"state": "NE",
+"lat": 40.81,
+"lng": -96.7,
+"population": 291000
+},
+{
+"name": "Plano",
+"state": "TX",
+"lat": 33.02,
+"lng": -96.7,
+"population": 285000
+},
+{
+"name": "Durham",
+"state": "NC",
+"lat": 36.0,
+"lng": -78.9,
+"population": 283000
+},
+{
+"name": "Buffalo",
+"state": "NY",
+"lat": 42.89,
+"lng": -78.88,
+"population": 278000
+},
+{
+"name": "Chandler",
+"state": "AZ",
+"lat": 33.3,
+"lng": -111.84,
+"population": 276000
+},
+{
+"name": "Chula Vista",
+"state": "CA",
+"lat": 32.64,
+"lng": -117.08,
+"population": 275000
+},
+{
+"name": "Toledo",
+"state": "OH",
+"lat": 41.65,
+"lng": -83.54,
+"population": 271000
+},
+{
+"name": "Madison",
+"state": "WI",
+"lat": 43.07,
+"lng": -89.4,
+"population": 269000
+},
+{
+"name": "Gilbert",
+"state": "AZ",
+"lat": 33.35,
+"lng": -111.79,
+"population": 267000
+},
+{
+"name": "Reno",
+"state": "NV",
+"lat": 39.53,
+"lng": -119.81,
+"population": 264000
+},
+{
+"name": "Fort Wayne",
+"state": "IN",
+"lat": 41.08,
+"lng": -85.14,
+"population": 263000
+},
+{
+"name": "North Las Vegas",
+"state": "NV",
+"lat": 36.2,
+"lng": -115.12,
+"population": 262000
+},
+{
+"name": "St. Petersburg",
+"state": "FL",
+"lat": 27.77,
+"lng": -82.64,
+"population": 258000
+},
+{
+"name": "Scottsdale",
+"state": "AZ",
+"lat": 33.49,
+"lng": -111.93,
+"population": 258000
+},
+{
+"name": "Lubbock",
+"state": "TX",
+"lat": 33.58,
+"lng": -101.85,
+"population": 257000
+},
+{
+"name": "Laredo",
+"state": "TX",
+"lat": 27.51,
+"lng": -99.51,
+"population": 256000
+},
+{
+"name": "Irving",
+"state": "TX",
+"lat": 32.81,
+"lng": -96.95,
+"population": 256000
+},
+{
+"name": "Winston-Salem",
+"state": "NC",
+"lat": 36.1,
+"lng": -80.24,
+"population": 249000
+},
+{
+"name": "Chesapeake",
+"state": "VA",
+"lat": 36.77,
+"lng": -76.29,
+"population": 249000
+},
+{
+"name": "Glendale",
+"state": "AZ",
+"lat": 33.54,
+"lng": -112.19,
+"population": 248000
+},
+{
+"name": "Garland",
+"state": "TX",
+"lat": 32.91,
+"lng": -96.64,
+"population": 246000
+},
+{
+"name": "Norfolk",
+"state": "VA",
+"lat": 36.85,
+"lng": -76.29,
+"population": 242000
+},
+{
+"name": "Boise",
+"state": "ID",
+"lat": 43.62,
+"lng": -116.21,
+"population": 235000
+},
+{
+"name": "Fremont",
+"state": "CA",
+"lat": 37.55,
+"lng": -121.99,
+"population": 230000
+},
+{
+"name": "Spokane",
+"state": "WA",
+"lat": 47.66,
+"lng": -117.43,
+"population": 228000
+},
+{
+"name": "Santa Clarita",
+"state": "CA",
+"lat": 34.39,
+"lng": -118.54,
+"population": 228000
+},
+{
+"name": "Baton Rouge",
+"state": "LA",
+"lat": 30.45,
+"lng": -91.15,
+"population": 227000
+},
+{
+"name": "Richmond",
+"state": "VA",
+"lat": 37.54,
+"lng": -77.44,
+"population": 226000
+},
+{
+"name": "Hialeah",
+"state": "FL",
+"lat": 25.86,
+"lng": -80.29,
+"population": 223000
+},
+{
+"name": "San Bernardino",
+"state": "CA",
+"lat": 34.11,
+"lng": -117.29,
+"population": 222000
+},
+{
+"name": "Tacoma",
+"state": "WA",
+"lat": 47.25,
+"lng": -122.44,
+"population": 219000
+},
+{
+"name": "Modesto",
+"state": "CA",
+"lat": 37.64,
+"lng": -120.99,
+"population": 218000
+},
+{
+"name": "Huntsville",
+"state": "AL",
+"lat": 34.73,
+"lng": -86.59,
+"population": 215000
+},
+{
+"name": "Des Moines",
+"state": "IA",
+"lat": 41.59,
+"lng": -93.62,
+"population": 214000
+},
+{
+"name": "Rochester",
+"state": "NY",
+"lat": 43.16,
+"lng": -77.61,
+"population": 211000
+},
+{
+"name": "Yonkers",
+"state": "NY",
+"lat": 40.93,
+"lng": -73.9,
+"population": 211000
+},
+{
+"name": "Fontana",
+"state": "CA",
+"lat": 34.09,
+"lng": -117.44,
+"population": 208000
+},
+{
+"name": "Fayetteville",
+"state": "NC",
+"lat": 35.05,
+"lng": -78.88,
+"population": 208000
+},
+{
+"name": "Moreno Valley",
+"state": "CA",
+"lat": 33.94,
+"lng": -117.23,
+"population": 208000
+},
+{
+"name": "Columbus",
+"state": "GA",
+"lat": 32.46,
+"lng": -84.99,
+"population": 206000
+},
+{
+"name": "Worcester",
+"state": "MA",
+"lat": 42.26,
+"lng": -71.8,
+"population": 206000
+},
+{
+"name": "Port St. Lucie",
+"state": "FL",
+"lat": 27.27,
+"lng": -80.35,
+"population": 204000
+},
+{
+"name": "Oxnard",
+"state": "CA",
+"lat": 34.2,
+"lng": -119.18,
+"population": 202000
+},
+{
+"name": "Little Rock",
+"state": "AR",
+"lat": 34.75,
+"lng": -92.29,
+"population": 202000
+},
+{
+"name": "Augusta",
+"state": "GA",
+"lat": 33.47,
+"lng": -81.97,
+"population": 202000
+},
+{
+"name": "Birmingham",
+"state": "AL",
+"lat": 33.52,
+"lng": -86.8,
+"population": 200000
+},
+{
+"name": "Amarillo",
+"state": "TX",
+"lat": 35.2,
+"lng": -101.83,
+"population": 200000
+},
+{
+"name": "Montgomery",
+"state": "AL",
+"lat": 32.38,
+"lng": -86.3,
+"population": 200000
+},
+{
+"name": "Frisco",
+"state": "TX",
+"lat": 33.15,
+"lng": -96.82,
+"population": 200000
+},
+{
+"name": "Salt Lake City",
+"state": "UT",
+"lat": 40.76,
+"lng": -111.89,
+"population": 199000
+},
+{
+"name": "Huntington Beach",
+"state": "CA",
+"lat": 33.66,
+"lng": -117.99,
+"population": 198000
+},
+{
+"name": "Grand Rapids",
+"state": "MI",
+"lat": 42.96,
+"lng": -85.67,
+"population": 198000
+},
+{
+"name": "Overland Park",
+"state": "KS",
+"lat": 38.98,
+"lng": -94.67,
+"population": 197000
+},
+{
+"name": "Glendale",
+"state": "CA",
+"lat": 34.14,
+"lng": -118.26,
+"population": 196000
+},
+{
+"name": "Grand Prairie",
+"state": "TX",
+"lat": 32.75,
+"lng": -96.99,
+"population": 196000
+},
+{
+"name": "Tallahassee",
+"state": "FL",
+"lat": 30.44,
+"lng": -84.28,
+"population": 196000
+},
+{
+"name": "McKinney",
+"state": "TX",
+"lat": 33.2,
+"lng": -96.62,
+"population": 195000
+},
+{
+"name": "Cape Coral",
+"state": "FL",
+"lat": 26.56,
+"lng": -81.95,
+"population": 194000
+},
+{
+"name": "Sioux Falls",
+"state": "SD",
+"lat": 43.55,
+"lng": -96.73,
+"population": 192000
+},
+{
+"name": "Vancouver",
+"state": "WA",
+"lat": 45.64,
+"lng": -122.66,
+"population": 191000
+},
+{
+"name": "Akron",
+"state": "OH",
+"lat": 41.08,
+"lng": -81.52,
+"population": 190000
+},
+{
+"name": "Knoxville",
+"state": "TN",
+"lat": 35.96,
+"lng": -83.92,
+"population": 190000
+},
+{
+"name": "Providence",
+"state": "RI",
+"lat": 41.82,
+"lng": -71.41,
+"population": 190000
+},
+{
+"name": "Mobile",
+"state": "AL",
+"lat": 30.69,
+"lng": -88.04,
+"population": 187000
+},
+{
+"name": "Shreveport",
+"state": "LA",
+"lat": 32.53,
+"lng": -93.75,
+"population": 187000
+},
+{
+"name": "Brownsville",
+"state": "TX",
+"lat": 25.93,
+"lng": -97.48,
+"population": 186000
+},
+{
+"name": "Newport News",
+"state": "VA",
+"lat": 37.09,
+"lng": -76.47,
+"population": 186000
+},
+{
+"name": "Fort Lauderdale",
+"state": "FL",
+"lat": 26.12,
+"lng": -80.14,
+"population": 182000
+},
+{
+"name": "Chattanooga",
+"state": "TN",
+"lat": 35.05,
+"lng": -85.31,
+"population": 181000
+},
+{
+"name": "Aurora",
+"state": "IL",
+"lat": 41.76,
+"lng": -88.32,
+"population": 180000
+},
+{
+"name": "Tempe",
+"state": "AZ",
+"lat": 33.43,
+"lng": -111.94,
+"population": 180000
+},
+{
+"name": "Santa Rosa",
+"state": "CA",
+"lat": 38.44,
+"lng": -122.71,
+"population": 178000
+},
+{
+"name": "Elk Grove",
+"state": "CA",
+"lat": 38.41,
+"lng": -121.37,
+"population": 176000
+},
+{
+"name": "Eugene",
+"state": "OR",
+"lat": 44.05,
+"lng": -123.09,
+"population": 176000
+},
+{
+"name": "Ontario",
+"state": "CA",
+"lat": 34.06,
+"lng": -117.65,
+"population": 175000
+},
+{
+"name": "Oceanside",
+"state": "CA",
+"lat": 33.2,
+"lng": -117.38,
+"population": 175000
+},
+{
+"name": "Salem",
+"state": "OR",
+"lat": 44.94,
+"lng": -123.04,
+"population": 175000
+},
+{
+"name": "Rancho Cucamonga",
+"state": "CA",
+"lat": 34.11,
+"lng": -117.59,
+"population": 174000
+},
+{
+"name": "Lancaster",
+"state": "CA",
+"lat": 34.69,
+"lng": -118.14,
+"population": 173000
+},
+{
+"name": "Palmdale",
+"state": "CA",
+"lat": 34.58,
+"lng": -118.12,
+"population": 169000
+},
+{
+"name": "Springfield",
+"state": "MO",
+"lat": 37.21,
+"lng": -93.29,
+"population": 169000
+},
+{
+"name": "Fort Collins",
+"state": "CO",
+"lat": 40.59,
+"lng": -105.08,
+"population": 169000
+},
+{
+"name": "Corona",
+"state": "CA",
+"lat": 33.88,
+"lng": -117.57,
+"population": 167000
+},
+{
+"name": "Salinas",
+"state": "CA",
+"lat": 36.68,
+"lng": -121.66,
+"population": 163000
+},
+{
+"name": "Hayward",
+"state": "CA",
+"lat": 37.67,
+"lng": -122.08,
+"population": 162000
+},
+{
+"name": "Alexandria",
+"state": "VA",
+"lat": 38.8,
+"lng": -77.05,
+"population": 159000
+},
+{
+"name": "Paterson",
+"state": "NJ",
+"lat": 40.92,
+"lng": -74.17,
+"population": 159000
+},
+{
+"name": "Macon",
+"state": "GA",
+"lat": 32.84,
+"lng": -83.63,
+"population": 157000
+},
+{
+"name": "Kansas City",
+"state": "KS",
+"lat": 39.11,
+"lng": -94.63,
+"population": 156000
+},
+{
+"name": "Lakewood",
+"state": "CO",
+"lat": 39.7,
+"lng": -105.08,
+"population": 155000
+},
+{
+"name": "Springfield",
+"state": "MA",
+"lat": 42.1,
+"lng": -72.59,
+"population": 155000
+},
+{
+"name": "Jackson",
+"state": "MS",
+"lat": 32.3,
+"lng": -90.18,
+"population": 153000
+},
+{
+"name": "Sunnyvale",
+"state": "CA",
+"lat": 37.37,
+"lng": -122.04,
+"population": 152000
+},
+{
+"name": "Pasadena",
+"state": "TX",
+"lat": 29.69,
+"lng": -95.21,
+"population": 151000
+},
+{
+"name": "Bellevue",
+"state": "WA",
+"lat": 47.61,
+"lng": -122.2,
+"population": 151000
+},
+{
+"name": "Killeen",
+"state": "TX",
+"lat": 31.12,
+"lng": -97.73,
+"population": 151000
+},
+{
+"name": "Pomona",
+"state": "CA",
+"lat": 34.06,
+"lng": -117.75,
+"population": 151000
+},
+{
+"name": "Escondido",
+"state": "CA",
+"lat": 33.12,
+"lng": -117.09,
+"population": 151000
+},
+{
+"name": "Joliet",
+"state": "IL",
+"lat": 41.53,
+"lng": -88.15,
+"population": 150000
+},
+{
+"name": "Mesquite",
+"state": "TX",
+"lat": 32.77,
+"lng": -96.6,
+"population": 150000
+},
+{
+"name": "Charleston",
+"state": "SC",
+"lat": 32.78,
+"lng": -79.93,
+"population": 150000
+},
+{
+"name": "Naperville",
+"state": "IL",
+"lat": 41.75,
+"lng": -88.15,
+"population": 149000
+},
+{
+"name": "Bridgeport",
+"state": "CT",
+"lat": 41.19,
+"lng": -73.2,
+"population": 148000
+},
+{
+"name": "Syracuse",
+"state": "NY",
+"lat": 43.05,
+"lng": -76.15,
+"population": 148000
+},
+{
+"name": "Rockford",
+"state": "IL",
+"lat": 42.27,
+"lng": -89.09,
+"population": 148000
+},
+{
+"name": "Savannah",
+"state": "GA",
+"lat": 32.08,
+"lng": -81.09,
+"population": 147000
+},
+{
+"name": "Roseville",
+"state": "CA",
+"lat": 38.75,
+"lng": -121.29,
+"population": 147000
+},
+{
+"name": "Torrance",
+"state": "CA",
+"lat": 33.84,
+"lng": -118.34,
+"population": 146000
+},
+{
+"name": "Surprise",
+"state": "AZ",
+"lat": 33.63,
+"lng": -112.37,
+"population": 143000
+},
+{
+"name": "Fullerton",
+"state": "CA",
+"lat": 33.87,
+"lng": -117.92,
+"population": 143000
+},
+{
+"name": "McAllen",
+"state": "TX",
+"lat": 26.1,
+"lng": -98.23,
+"population": 142000
+},
+{
+"name": "Thornton",
+"state": "CO",
+"lat": 39.87,
+"lng": -104.97,
+"population": 141000
+},
+{
+"name": "Visalia",
+"state": "CA",
+"lat": 36.33,
+"lng": -119.29,
+"population": 141000
+},
+{
+"name": "Gainesville",
+"state": "FL",
+"lat": 29.65,
+"lng": -82.32,
+"population": 141000
+},
+{
+"name": "West Valley City",
+"state": "UT",
+"lat": 40.69,
+"lng": -111.98,
+"population": 140000
+},
+{
+"name": "Denton",
+"state": "TX",
+"lat": 33.21,
+"lng": -97.13,
+"population": 139000
+},
+{
+"name": "Orange",
+"state": "CA",
+"lat": 33.79,
+"lng": -117.85,
+"population": 139000
+},
+{
+"name": "Warren",
+"state": "MI",
+"lat": 42.48,
+"lng": -83.03,
+"population": 139000
+},
+{
+"name": "Pasadena",
+"state": "CA",
+"lat": 34.15,
+"lng": -118.14,
+"population": 138000
+},
+{
+"name": "Waco",
+"state": "TX",
+"lat": 31.55,
+"lng": -97.15,
+"population": 138000
+},
+{
+"name": "Dayton",
+"state": "OH",
+"lat": 39.76,
+"lng": -84.19,
+"population": 137000
+},
+{
+"name": "Hampton",
+"state": "VA",
+"lat": 37.03,
+"lng": -76.35,
+"population": 137000
+},
+{
+"name": "Cedar Rapids",
+"state": "IA",
+"lat": 41.98,
+"lng": -91.67,
+"population": 137000
+},
+{
+"name": "Elizabeth",
+"state": "NJ",
+"lat": 40.66,
+"lng": -74.21,
+"population": 137000
+},
+{
+"name": "Columbia",
+"state": "SC",
+"lat": 34.0,
+"lng": -81.03,
+"population": 137000
+},
+{
+"name": "Kent",
+"state": "WA",
+"lat": 47.38,
+"lng": -122.23,
+"population": 136000
+},
+{
+"name": "Stamford",
+"state": "CT",
+"lat": 41.05,
+"lng": -73.54,
+"population": 135000
+},
+{
+"name": "Miramar",
+"state": "FL",
+"lat": 25.98,
+"lng": -80.3,
+"population": 134000
+},
+{
+"name": "Coral Springs",
+"state": "FL",
+"lat": 26.27,
+"lng": -80.27,
+"population": 134000
+},
+{
+"name": "Sterling Heights",
+"state": "MI",
+"lat": 42.58,
+"lng": -83.03,
+"population": 134000
+},
+{
+"name": "New Haven",
+"state": "CT",
+"lat": 41.31,
+"lng": -72.93,
+"population": 134000
+},
+{
+"name": "Victorville",
+"state": "CA",
+"lat": 34.53,
+"lng": -117.29,
+"population": 134000
+},
+{
+"name": "Round Rock",
+"state": "TX",
+"lat": 30.51,
+"lng": -97.68,
+"population": 133000
+},
+{
+"name": "Midland",
+"state": "TX",
+"lat": 32.0,
+"lng": -102.08,
+"population": 132000
+},
+{
+"name": "Concord",
+"state": "CA",
+"lat": 37.98,
+"lng": -122.03,
+"population": 129000
+},
+{
+"name": "Norman",
+"state": "OK",
+"lat": 35.22,
+"lng": -97.44,
+"population": 128000
+},
+{
+"name": "Santa Clara",
+"state": "CA",
+"lat": 37.35,
+"lng": -121.96,
+"population": 127000
+},
+{
+"name": "Athens",
+"state": "GA",
+"lat": 33.95,
+"lng": -83.36,
+"population": 127000
+},
+{
+"name": "Thousand Oaks",
+"state": "CA",
+"lat": 34.17,
+"lng": -118.84,
+"population": 126000
+},
+{
+"name": "Simi Valley",
+"state": "CA",
+"lat": 34.27,
+"lng": -118.78,
+"population": 126000
+},
+{
+"name": "Fargo",
+"state": "ND",
+"lat": 46.88,
+"lng": -96.79,
+"population": 126000
+},
+{
+"name": "Vallejo",
+"state": "CA",
+"lat": 38.1,
+"lng": -122.26,
+"population": 126000
+},
+{
+"name": "Topeka",
+"state": "KS",
+"lat": 39.05,
+"lng": -95.68,
+"population": 125000
+},
+{
+"name": "Abilene",
+"state": "TX",
+"lat": 32.45,
+"lng": -99.73,
+"population": 125000
+},
+{
+"name": "Pearland",
+"state": "TX",
+"lat": 29.56,
+"lng": -95.29,
+"population": 125000
+},
+{
+"name": "Allentown",
+"state": "PA",
+"lat": 40.6,
+"lng": -75.47,
+"population": 125000
+},
+{
+"name": "Berkeley",
+"state": "CA",
+"lat": 37.87,
+"lng": -122.27,
+"population": 124000
+},
+{
+"name": "Wilmington",
+"state": "NC",
+"lat": 34.21,
+"lng": -77.95,
+"population": 123000
+},
+{
+"name": "Ann Arbor",
+"state": "MI",
+"lat": 42.28,
+"lng": -83.74,
+"population": 123000
+},
+{
+"name": "Odessa",
+"state": "TX",
+"lat": 31.85,
+"lng": -102.37,
+"population": 123000
+},
+{
+"name": "Lafayette",
+"state": "LA",
+"lat": 30.22,
+"lng": -92.02,
+"population": 121000
+},
+{
+"name": "Hartford",
+"state": "CT",
+"lat": 41.76,
+"lng": -72.67,
+"population": 121000
+},
+{
+"name": "Arvada",
+"state": "CO",
+"lat": 39.8,
+"lng": -105.09,
+"population": 121000
+},
+{
+"name": "College Station",
+"state": "TX",
+"lat": 30.63,
+"lng": -96.33,
+"population": 120000
+},
+{
+"name": "Clovis",
+"state": "CA",
+"lat": 36.83,
+"lng": -119.7,
+"population": 120000
+},
+{
+"name": "Richardson",
+"state": "TX",
+"lat": 32.95,
+"lng": -96.73,
+"population": 119000
+},
+{
+"name": "Fairfield",
+"state": "CA",
+"lat": 38.25,
+"lng": -122.04,
+"population": 119000
+},
+{
+"name": "Palm Bay",
+"state": "FL",
+"lat": 28.03,
+"lng": -80.59,
+"population": 119000
+},
+{
+"name": "Cambridge",
+"state": "MA",
+"lat": 42.37,
+"lng": -71.11,
+"population": 118000
+},
+{
+"name": "Evansville",
+"state": "IN",
+"lat": 37.97,
+"lng": -87.57,
+"population": 118000
+},
+{
+"name": "Clearwater",
+"state": "FL",
+"lat": 27.97,
+"lng": -82.8,
+"population": 117000
+},
+{
+"name": "Billings",
+"state": "MT",
+"lat": 45.78,
+"lng": -108.5,
+"population": 117000
+},
+{
+"name": "West Palm Beach",
+"state": "FL",
+"lat": 26.72,
+"lng": -80.05,
+"population": 117000
+},
+{
+"name": "West Jordan",
+"state": "UT",
+"lat": 40.61,
+"lng": -111.94,
+"population": 116000
+},
+{
+"name": "Richmond",
+"state": "CA",
+"lat": 37.94,
+"lng": -122.35,
+"population": 116000
+},
+{
+"name": "Beaumont",
+"state": "TX",
+"lat": 30.08,
+"lng": -94.13,
+"population": 115000
+},
+{
+"name": "Provo",
+"state": "UT",
+"lat": 40.23,
+"lng": -111.66,
+"population": 115000
+},
+{
+"name": "Carlsbad",
+"state": "CA",
+"lat": 33.16,
+"lng": -117.35,
+"population": 115000
+},
+{
+"name": "Lowell",
+"state": "MA",
+"lat": 42.63,
+"lng": -71.32,
+"population": 115000
+},
+{
+"name": "Manchester",
+"state": "NH",
+"lat": 42.99,
+"lng": -71.46,
+"population": 115000
+},
+{
+"name": "Antioch",
+"state": "CA",
+"lat": 38.0,
+"lng": -121.81,
+"population": 115000
+},
+{
+"name": "Elgin",
+"state": "IL",
+"lat": 42.04,
+"lng": -88.28,
+"population": 114000
+},
+{
+"name": "Gresham",
+"state": "OR",
+"lat": 45.5,
+"lng": -122.43,
+"population": 114000
+},
+{
+"name": "Downey",
+"state": "CA",
+"lat": 33.94,
+"lng": -118.13,
+"population": 114000
+},
+{
+"name": "North Charleston",
+"state": "SC",
+"lat": 32.85,
+"lng": -79.97,
+"population": 114000
+},
+{
+"name": "Waterbury",
+"state": "CT",
+"lat": 41.56,
+"lng": -73.04,
+"population": 114000
+},
+{
+"name": "League City",
+"state": "TX",
+"lat": 29.51,
+"lng": -95.09,
+"population": 114000
+},
+{
+"name": "Springfield",
+"state": "IL",
+"lat": 39.78,
+"lng": -89.65,
+"population": 114000
+},
+{
+"name": "Westminster",
+"state": "CO",
+"lat": 39.84,
+"lng": -105.04,
+"population": 113000
+},
+{
+"name": "Peoria",
+"state": "IL",
+"lat": 40.69,
+"lng": -89.59,
+"population": 113000
+},
+{
+"name": "Broken Arrow",
+"state": "OK",
+"lat": 36.06,
+"lng": -95.8,
+"population": 113000
+},
+{
+"name": "Lansing",
+"state": "MI",
+"lat": 42.73,
+"lng": -84.55,
+"population": 112000
+},
+{
+"name": "Lakeland",
+"state": "FL",
+"lat": 28.04,
+"lng": -81.95,
+"population": 112000
+},
+{
+"name": "Pompano Beach",
+"state": "FL",
+"lat": 26.24,
+"lng": -80.12,
+"population": 112000
+},
+{
+"name": "Sugar Land",
+"state": "TX",
+"lat": 29.62,
+"lng": -95.62,
+"population": 111000
+},
+{
+"name": "Pueblo",
+"state": "CO",
+"lat": 38.27,
+"lng": -104.61,
+"population": 111000
+},
+{
+"name": "Miami Gardens",
+"state": "FL",
+"lat": 25.94,
+"lng": -80.25,
+"population": 111000
+},
+{
+"name": "Costa Mesa",
+"state": "CA",
+"lat": 33.64,
+"lng": -117.92,
+"population": 111000
+},
+{
+"name": "Lewisville",
+"state": "TX",
+"lat": 33.05,
+"lng": -96.99,
+"population": 111000
+},
+{
+"name": "Murrieta",
+"state": "CA",
+"lat": 33.55,
+"lng": -117.21,
+"population": 110000
+},
+{
+"name": "Temecula",
+"state": "CA",
+"lat": 33.49,
+"lng": -117.15,
+"population": 110000
+},
+{
+"name": "Everett",
+"state": "WA",
+"lat": 47.98,
+"lng": -122.21,
+"population": 110000
+},
+{
+"name": "El Monte",
+"state": "CA",
+"lat": 34.07,
+"lng": -118.03,
+"population": 109000
+},
+{
+"name": "Santa Maria",
+"state": "CA",
+"lat": 34.95,
+"lng": -120.44,
+"population": 109000
+},
+{
+"name": "Greeley",
+"state": "CO",
+"lat": 40.42,
+"lng": -104.71,
+"population": 108000
+},
+{
+"name": "Centennial",
+"state": "CO",
+"lat": 39.58,
+"lng": -104.88,
+"population": 108000
+},
+{
+"name": "Sandy Springs",
+"state": "GA",
+"lat": 33.93,
+"lng": -84.37,
+"population": 108000
+},
+{
+"name": "Inglewood",
+"state": "CA",
+"lat": 33.96,
+"lng": -118.35,
+"population": 107000
+},
+{
+"name": "Edison",
+"state": "NJ",
+"lat": 40.52,
+"lng": -74.41,
+"population": 107000
+},
+{
+"name": "Burbank",
+"state": "CA",
+"lat": 34.18,
+"lng": -118.31,
+"population": 107000
+},
+{
+"name": "Renton",
+"state": "WA",
+"lat": 47.48,
+"lng": -122.22,
+"population": 106000
+},
+{
+"name": "Hillsboro",
+"state": "OR",
+"lat": 45.52,
+"lng": -122.99,
+"population": 106000
+},
+{
+"name": "Davie",
+"state": "FL",
+"lat": 26.08,
+"lng": -80.25,
+"population": 105000
+},
+{
+"name": "Boulder",
+"state": "CO",
+"lat": 40.01,
+"lng": -105.27,
+"population": 105000
+},
+{
+"name": "Tyler",
+"state": "TX",
+"lat": 32.35,
+"lng": -95.3,
+"population": 105000
+},
+{
+"name": "Concord",
+"state": "NC",
+"lat": 35.41,
+"lng": -80.58,
+"population": 105000
+},
+{
+"name": "San Mateo",
+"state": "CA",
+"lat": 37.56,
+"lng": -122.33,
+"population": 105000
+},
+{
+"name": "Jurupa Valley",
+"state": "CA",
+"lat": 33.99,
+"lng": -117.48,
+"population": 105000
+},
+{
+"name": "Daly City",
+"state": "CA",
+"lat": 37.69,
+"lng": -122.47,
+"population": 104000
+},
+{
+"name": "Allen",
+"state": "TX",
+"lat": 33.1,
+"lng": -96.67,
+"population": 104000
+},
+{
+"name": "Rialto",
+"state": "CA",
+"lat": 34.11,
+"lng": -117.37,
+"population": 104000
+},
+{
+"name": "South Bend",
+"state": "IN",
+"lat": 41.68,
+"lng": -86.25,
+"population": 103000
+},
+{
+"name": "Chico",
+"state": "CA",
+"lat": 39.73,
+"lng": -121.84,
+"population": 103000
+},
+{
+"name": "Norwalk",
+"state": "CA",
+"lat": 33.9,
+"lng": -118.08,
+"population": 103000
+},
+{
+"name": "Spokane Valley",
+"state": "WA",
+"lat": 47.66,
+"lng": -117.24,
+"population": 102000
+},
+{
+"name": "Davenport",
+"state": "IA",
+"lat": 41.52,
+"lng": -90.58,
+"population": 102000
+},
+{
+"name": "Menifee",
+"state": "CA",
+"lat": 33.7,
+"lng": -117.19,
+"population": 102000
+},
+{
+"name": "Vista",
+"state": "CA",
+"lat": 33.2,
+"lng": -117.24,
+"population": 101000
+},
+{
+"name": "El Cajon",
+"state": "CA",
+"lat": 32.79,
+"lng": -116.96,
+"population": 100000
+},
+{
+"name": "Vacaville",
+"state": "CA",
+"lat": 38.36,
+"lng": -121.99,
+"population": 100000
+},
+{
+"name": "Bend",
+"state": "OR",
+"lat": 44.06,
+"lng": -121.31,
+"population": 99000
+},
+{
+"name": "Hesperia",
+"state": "CA",
+"lat": 34.43,
+"lng": -117.3,
+"population": 99000
+},
+{
+"name": "Albany",
+"state": "NY",
+"lat": 42.65,
+"lng": -73.76,
+"population": 98000
+},
+{
+"name": "Compton",
+"state": "CA",
+"lat": 33.9,
+"lng": -118.22,
+"population": 96000
+},
+{
+"name": "South Gate",
+"state": "CA",
+"lat": 33.95,
+"lng": -118.21,
+"population": 95000
+},
+{
+"name": "Carson",
+"state": "CA",
+"lat": 33.83,
+"lng": -118.26,
+"population": 95000
+},
+{
+"name": "San Marcos",
+"state": "CA",
+"lat": 33.14,
+"lng": -117.17,
+"population": 94000
+},
+{
+"name": "Mission Viejo",
+"state": "CA",
+"lat": 33.6,
+"lng": -117.67,
+"population": 93000
+},
+{
+"name": "Santa Monica",
+"state": "CA",
+"lat": 34.02,
+"lng": -118.49,
+"population": 93000
+},
+{
+"name": "Tracy",
+"state": "CA",
+"lat": 37.74,
+"lng": -121.43,
+"population": 93000
+},
+{
+"name": "Redding",
+"state": "CA",
+"lat": 40.59,
+"lng": -122.39,
+"population": 92000
+},
+{
+"name": "Westminster",
+"state": "CA",
+"lat": 33.75,
+"lng": -117.99,
+"population": 91000
+},
+{
+"name": "San Leandro",
+"state": "CA",
+"lat": 37.72,
+"lng": -122.16,
+"population": 91000
+},
+{
+"name": "Chino",
+"state": "CA",
+"lat": 34.01,
+"lng": -117.69,
+"population": 91000
+},
+{
+"name": "Trenton",
+"state": "NJ",
+"lat": 40.22,
+"lng": -74.76,
+"population": 90000
+},
+{
+"name": "Santa Barbara",
+"state": "CA",
+"lat": 34.42,
+"lng": -119.7,
+"population": 89000
+},
+{
+"name": "Indio",
+"state": "CA",
+"lat": 33.72,
+"lng": -116.22,
+"population": 89000
+},
+{
+"name": "Santa Fe",
+"state": "NM",
+"lat": 35.69,
+"lng": -105.94,
+"population": 88000
+},
+{
+"name": "Hawthorne",
+"state": "CA",
+"lat": 33.92,
+"lng": -118.35,
+"population": 88000
+},
+{
+"name": "Whittier",
+"state": "CA",
+"lat": 33.98,
+"lng": -118.03,
+"population": 87000
+},
+{
+"name": "Citrus Heights",
+"state": "CA",
+"lat": 38.71,
+"lng": -121.28,
+"population": 87000
+},
+{
+"name": "Livermore",
+"state": "CA",
+"lat": 37.68,
+"lng": -121.77,
+"population": 87000
+},
+{
+"name": "Hemet",
+"state": "CA",
+"lat": 33.75,
+"lng": -116.97,
+"population": 86000
+},
+{
+"name": "Lake Forest",
+"state": "CA",
+"lat": 33.65,
+"lng": -117.69,
+"population": 86000
+},
+{
+"name": "Merced",
+"state": "CA",
+"lat": 37.3,
+"lng": -120.48,
+"population": 86000
+},
+{
+"name": "Newport Beach",
+"state": "CA",
+"lat": 33.62,
+"lng": -117.93,
+"population": 85000
+},
+{
+"name": "Buena Park",
+"state": "CA",
+"lat": 33.87,
+"lng": -117.99,
+"population": 84000
+},
+{
+"name": "Manteca",
+"state": "CA",
+"lat": 37.8,
+"lng": -121.22,
+"population": 83000
+},
+{
+"name": "Alhambra",
+"state": "CA",
+"lat": 34.1,
+"lng": -118.13,
+"population": 82000
+},
+{
+"name": "Lakewood",
+"state": "CA",
+"lat": 33.85,
+"lng": -118.13,
+"population": 82000
+},
+{
+"name": "Mountain View",
+"state": "CA",
+"lat": 37.39,
+"lng": -122.08,
+"population": 82000
+},
+{
+"name": "Tustin",
+"state": "CA",
+"lat": 33.75,
+"lng": -117.82,
+"population": 80000
+},
+{
+"name": "Folsom",
+"state": "CA",
+"lat": 38.68,
+"lng": -121.18,
+"population": 80000
+},
+{
+"name": "Lynchburg",
+"state": "VA",
+"lat": 37.41,
+"lng": -79.14,
+"population": 79000
+},
+{
+"name": "Bellflower",
+"state": "CA",
+"lat": 33.88,
+"lng": -118.12,
+"population": 79000
+},
+{
+"name": "Upland",
+"state": "CA",
+"lat": 34.1,
+"lng": -117.65,
+"population": 79000
+},
+{
+"name": "Rancho Cordova",
+"state": "CA",
+"lat": 38.59,
+"lng": -121.3,
+"population": 79000
+},
+{
+"name": "Napa",
+"state": "CA",
+"lat": 38.3,
+"lng": -122.29,
+"population": 78000
+},
+{
+"name": "Chino Hills",
+"state": "CA",
+"lat": 33.99,
+"lng": -117.73,
+"population": 78000
+},
+{
+"name": "Alameda",
+"state": "CA",
+"lat": 37.77,
+"lng": -122.24,
+"population": 78000
+},
+{
+"name": "Perris",
+"state": "CA",
+"lat": 33.78,
+"lng": -117.23,
+"population": 78000
+},
+{
+"name": "San Ramon",
+"state": "CA",
+"lat": 37.78,
+"lng": -121.98,
+"population": 75000
+},
+{
+"name": "Apple Valley",
+"state": "CA",
+"lat": 34.5,
+"lng": -117.19,
+"population": 75000
+},
+{
+"name": "Bismarck",
+"state": "ND",
+"lat": 46.81,
+"lng": -100.78,
+"population": 73000
+},
+{
+"name": "Redlands",
+"state": "CA",
+"lat": 34.06,
+"lng": -117.18,
+"population": 73000
+},
+{
+"name": "Baldwin Park",
+"state": "CA",
+"lat": 34.09,
+"lng": -117.96,
+"population": 73000
+},
+{
+"name": "Pittsburg",
+"state": "CA",
+"lat": 38.03,
+"lng": -121.88,
+"population": 73000
+},
+{
+"name": "Redondo Beach",
+"state": "CA",
+"lat": 33.86,
+"lng": -118.39,
+"population": 71000
+},
+{
+"name": "Rocklin",
+"state": "CA",
+"lat": 38.79,
+"lng": -121.24,
+"population": 71000
+},
+{
+"name": "Lake Elsinore",
+"state": "CA",
+"lat": 33.67,
+"lng": -117.33,
+"population": 71000
+},
+{
+"name": "Union City",
+"state": "CA",
+"lat": 37.59,
+"lng": -122.04,
+"population": 70000
+},
+{
+"name": "Walnut Creek",
+"state": "CA",
+"lat": 37.91,
+"lng": -122.07,
+"population": 70000
+},
+{
+"name": "Yuba City",
+"state": "CA",
+"lat": 39.14,
+"lng": -121.62,
+"population": 70000
+},
+{
+"name": "Eastvale",
+"state": "CA",
+"lat": 33.96,
+"lng": -117.56,
+"population": 70000
+},
+{
+"name": "Portland",
+"state": "ME",
+"lat": 43.66,
+"lng": -70.26,
+"population": 68000
+},
+{
+"name": "Yorba Linda",
+"state": "CA",
+"lat": 33.89,
+"lng": -117.81,
+"population": 68000
+},
+{
+"name": "Palo Alto",
+"state": "CA",
+"lat": 37.44,
+"lng": -122.16,
+"population": 68000
+},
+{
+"name": "Lynwood",
+"state": "CA",
+"lat": 33.93,
+"lng": -118.21,
+"population": 67000
+},
+{
+"name": "South San Francisco",
+"state": "CA",
+"lat": 37.65,
+"lng": -122.41,
+"population": 66000
+},
+{
+"name": "Lodi",
+"state": "CA",
+"lat": 38.13,
+"lng": -121.27,
+"population": 66000
+},
+{
+"name": "Madera",
+"state": "CA",
+"lat": 36.96,
+"lng": -120.06,
+"population": 66000
+},
+{
+"name": "Cheyenne",
+"state": "WY",
+"lat": 41.14,
+"lng": -104.82,
+"population": 65000
+},
+{
+"name": "Tulare",
+"state": "CA",
+"lat": 36.21,
+"lng": -119.35,
+"population": 65000
+},
+{
+"name": "Brentwood",
+"state": "CA",
+"lat": 37.93,
+"lng": -121.7,
+"population": 65000
+},
+{
+"name": "San Clemente",
+"state": "CA",
+"lat": 33.43,
+"lng": -117.61,
+"population": 64000
+},
+{
+"name": "Laguna Niguel",
+"state": "CA",
+"lat": 33.52,
+"lng": -117.71,
+"population": 64000
+},
+{
+"name": "Pico Rivera",
+"state": "CA",
+"lat": 34.0,
+"lng": -118.1,
+"population": 63000
+},
+{
+"name": "Montebello",
+"state": "CA",
+"lat": 34.02,
+"lng": -118.11,
+"population": 63000
+},
+{
+"name": "Santa Cruz",
+"state": "CA",
+"lat": 36.97,
+"lng": -122.03,
+"population": 63000
+},
+{
+"name": "La Habra",
+"state": "CA",
+"lat": 33.93,
+"lng": -117.95,
+"population": 63000
+},
+{
+"name": "Springfield",
+"state": "OR",
+"lat": 44.05,
+"lng": -123.02,
+"population": 62000
+},
+{
+"name": "Encinitas",
+"state": "CA",
+"lat": 33.04,
+"lng": -117.29,
+"population": 62000
+},
+{
+"name": "Porterville",
+"state": "CA",
+"lat": 36.07,
+"lng": -119.02,
+"population": 62000
+},
+{
+"name": "Monterey Park",
+"state": "CA",
+"lat": 34.06,
+"lng": -118.12,
+"population": 61000
+},
+{
+"name": "Gardena",
+"state": "CA",
+"lat": 33.89,
+"lng": -118.31,
+"population": 61000
+},
+{
+"name": "Woodland",
+"state": "CA",
+"lat": 38.68,
+"lng": -121.77,
+"population": 61000
+},
+{
+"name": "Cupertino",
+"state": "CA",
+"lat": 37.32,
+"lng": -122.03,
+"population": 60000
+},
+{
+"name": "La Mesa",
+"state": "CA",
+"lat": 32.77,
+"lng": -117.02,
+"population": 60000
+},
+{
+"name": "Petaluma",
+"state": "CA",
+"lat": 38.23,
+"lng": -122.64,
+"population": 59000
+},
+{
+"name": "San Rafael",
+"state": "CA",
+"lat": 38.0,
+"lng": -122.53,
+"population": 59000
+},
+{
+"name": "Gilroy",
+"state": "CA",
+"lat": 37.01,
+"lng": -121.57,
+"population": 59000
+},
+{
+"name": "Springfield",
+"state": "OH",
+"lat": 39.92,
+"lng": -83.81,
+"population": 58000
+},
+{
+"name": "Carson City",
+"state": "NV",
+"lat": 39.16,
+"lng": -119.77,
+"population": 58000
+},
+{
+"name": "Santee",
+"state": "CA",
+"lat": 32.84,
+"lng": -116.97,
+"population": 58000
+},
+{
+"name": "Hanford",
+"state": "CA",
+"lat": 36.33,
+"lng": -119.65,
+"population": 58000
+},
+{
+"name": "National City",
+"state": "CA",
+"lat": 32.68,
+"lng": -117.1,
+"population": 57000
+},
+{
+"name": "Huntington Park",
+"state": "CA",
+"lat": 33.98,
+"lng": -118.22,
+"population": 57000
+},
+{
+"name": "Fountain Valley",
+"state": "CA",
+"lat": 33.71,
+"lng": -117.95,
+"population": 57000
+},
+{
+"name": "Highland",
+"state": "CA",
+"lat": 34.13,
+"lng": -117.21,
+"population": 57000
+},
+{
+"name": "Arcadia",
+"state": "CA",
+"lat": 34.14,
+"lng": -118.04,
+"population": 56000
+},
+{
+"name": "Olympia",
+"state": "WA",
+"lat": 47.04,
+"lng": -122.9,
+"population": 55000
+},
+{
+"name": "Diamond Bar",
+"state": "CA",
+"lat": 34.03,
+"lng": -117.81,
+"population": 55000
+},
+{
+"name": "Paramount",
+"state": "CA",
+"lat": 33.89,
+"lng": -118.16,
+"population": 54000
+},
+{
+"name": "Rosemead",
+"state": "CA",
+"lat": 34.08,
+"lng": -118.07,
+"population": 54000
+},
+{
+"name": "Colton",
+"state": "CA",
+"lat": 34.07,
+"lng": -117.31,
+"population": 54000
+},
+{
+"name": "Yucaipa",
+"state": "CA",
+"lat": 34.03,
+"lng": -117.04,
+"population": 54000
+},
+{
+"name": "Novato",
+"state": "CA",
+"lat": 38.11,
+"lng": -122.57,
+"population": 53000
+},
+{
+"name": "Cathedral City",
+"state": "CA",
+"lat": 33.78,
+"lng": -116.46,
+"population": 52000
+},
+{
+"name": "Watsonville",
+"state": "CA",
+"lat": 36.91,
+"lng": -121.76,
+"population": 52000
+},
+{
+"name": "Placentia",
+"state": "CA",
+"lat": 33.87,
+"lng": -117.87,
+"population": 52000
+},
+{
+"name": "Glendora",
+"state": "CA",
+"lat": 34.14,
+"lng": -117.86,
+"population": 52000
+},
+{
+"name": "Aliso Viejo",
+"state": "CA",
+"lat": 33.57,
+"lng": -117.73,
+"population": 52000
+},
+{
+"name": "Delano",
+"state": "CA",
+"lat": 35.77,
+"lng": -119.25,
+"population": 51000
+},
+{
+"name": "Palm Desert",
+"state": "CA",
+"lat": 33.72,
+"lng": -116.37,
+"population": 51000
+},
+{
+"name": "Harrisburg",
+"state": "PA",
+"lat": 40.27,
+"lng": -76.88,
+"population": 50000
+},
+{
+"name": "Cerritos",
+"state": "CA",
+"lat": 33.86,
+"lng": -118.06,
+"population": 50000
+},
+{
+"name": "Charleston",
+"state": "WV",
+"lat": 38.35,
+"lng": -81.63,
+"population": 48000
+},
+{
+"name": "Rancho Santa Margarita",
+"state": "CA",
+"lat": 33.64,
+"lng": -117.6,
+"population": 48000
+},
+{
+"name": "La Mirada",
+"state": "CA",
+"lat": 33.92,
+"lng": -118.01,
+"population": 48000
+},
+{
+"name": "Lincoln",
+"state": "CA",
+"lat": 38.89,
+"lng": -121.29,
+"population": 48000
+},
+{
+"name": "Poway",
+"state": "CA",
+"lat": 32.96,
+"lng": -117.04,
+"population": 48000
+},
+{
+"name": "San Luis Obispo",
+"state": "CA",
+"lat": 35.27,
+"lng": -120.66,
+"population": 47000
+},
+{
+"name": "Salem",
+"state": "MA",
+"lat": 42.52,
+"lng": -70.9,
+"population": 44000
+},
+{
+"name": "Concord",
+"state": "NH",
+"lat": 43.21,
+"lng": -71.54,
+"population": 44000
+},
+{
+"name": "Palm Springs",
+"state": "CA",
+"lat": 33.83,
+"lng": -116.55,
+"population": 44000
+},
+{
+"name": "El Centro",
+"state": "CA",
+"lat": 32.79,
+"lng": -115.56,
+"population": 44000
+},
+{
+"name": "Jefferson City",
+"state": "MO",
+"lat": 38.58,
+"lng": -92.17,
+"population": 43000
+},
+{
+"name": "Lompoc",
+"state": "CA",
+"lat": 34.64,
+"lng": -120.46,
+"population": 43000
+},
+{
+"name": "Rancho Palos Verdes",
+"state": "CA",
+"lat": 33.74,
+"lng": -118.39,
+"population": 42000
+},
+{
+"name": "La Puente",
+"state": "CA",
+"lat": 34.02,
+"lng": -117.95,
+"population": 40000
+},
+{
+"name": "Dover",
+"state": "DE",
+"lat": 39.16,
+"lng": -75.52,
+"population": 39000
+},
+{
+"name": "Annapolis",
+"state": "MD",
+"lat": 38.98,
+"lng": -76.49,
+"population": 39000
+},
+{
+"name": "Temple City",
+"state": "CA",
+"lat": 34.11,
+"lng": -118.06,
+"population": 36000
+},
+{
+"name": "Helena",
+"state": "MT",
+"lat": 46.59,
+"lng": -112.04,
+"population": 32000
+},
+{
+"name": "Juneau",
+"state": "AK",
+"lat": 58.3,
+"lng": -134.42,
+"population": 32000
+},
+{
+"name": "Springfield",
+"state": "VA",
+"lat": 38.79,
+"lng": -77.19,
+"population": 31000
+},
+{
+"name": "Salem",
+"state": "NH",
+"lat": 42.79,
+"lng": -71.2,
+"population": 30000
+},
+{
+"name": "Frankfort",
+"state": "KY",
+"lat": 38.2,
+"lng": -84.87,
+"population": 28000
+},
+{
+"name": "Salem",
+"state": "VA",
+"lat": 37.29,
+"lng": -80.05,
+"population": 25000
+},
+{
+"name": "Portland",
+"state": "TX",
+"lat": 27.88,
+"lng": -97.32,
+"population": 20000
+},
+{
+"name": "Augusta",
+"state": "ME",
+"lat": 44.31,
+"lng": -69.78,
+"population": 19000
+},
+{
+"name": "Springfield",
+"state": "TN",
+"lat": 36.51,
+"lng": -86.88,
+"population": 18000
+},
+{
+"name": "Chickasha",
+"state": "OK",
+"lat": 35.05,
+"lng": -97.94,
+"population": 16000
+},
+{
+"name": "Dallas",
+"state": "OR",
+"lat": 44.92,
+"lng": -123.32,
+"population": 16000
+},
+{
+"name": "Dallas",
+"state": "GA",
+"lat": 33.92,
+"lng": -84.84,
+"population": 14000
+},
+{
+"name": "Pierre",
+"state": "SD",
+"lat": 44.37,
+"lng": -100.35,
+"population": 14000
+},
+{
+"name": "Montpelier",
+"state": "VT",
+"lat": 44.26,
+"lng": -72.58,
+"population": 8000
+},
+{
+"name": "New York Mills",
+"state": "MN",
+"lat": 46.52,
+"lng": -95.38,
+"population": 1000
+}
+]

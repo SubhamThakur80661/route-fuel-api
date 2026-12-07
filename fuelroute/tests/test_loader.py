@@ -10,6 +10,8 @@ from fuelroute.management.commands.load_stations import (
     load_csv_stations,
     parse_csv_stations,
 )
+from django.test import TestCase
+
 from fuelroute.models import Station
 
 HEADER = ["OPIS Truckstop ID", "Truckstop Name", "Address", "City", "State",
@@ -44,6 +46,12 @@ class LoaderTests(unittest.TestCase):
         self.assertEqual(stats["ids_price_conflicts"], 1)
         # Descriptive fields come from the first observation seen.
         self.assertEqual(stations["20"]["name"], "PILOT TRAVEL CENTER #1243")
+        # The name differs across observations: a descriptive conflict.
+        self.assertEqual(stats["descriptive_conflicts"], 1)
+        # Price uncertainty is preserved, not discarded.
+        self.assertEqual(stations["20"]["price_observations"], 2)
+        self.assertEqual(stations["20"]["price_min"], Decimal("3.799"))
+        self.assertEqual(stations["20"]["price_max"], Decimal("3.899"))
 
     def test_mean_price_rounded_to_4dp(self):
         path = write_csv([
@@ -102,10 +110,66 @@ class LoaderTests(unittest.TestCase):
         cache = {"1": {"status": "ok", "lat": 32.93, "lng": -112.67}}
         centroids = {"big cabin|OK": [36.54, -95.22]}
         counts = assign_coordinates(stations, cache, centroids)
-        self.assertEqual(counts, {"nominatim": 1, "city": 1, "ungeocoded": 1})
+        self.assertEqual(counts, {"nominatim": 1, "city": 1,
+                                  "ungeocoded": 1, "poi_rejected": 0})
         self.assertEqual(stations["1"]["geocode_precision"], Station.PRECISION_NOMINATIM)
         self.assertEqual(stations["2"]["geocode_precision"], Station.PRECISION_CITY)
         self.assertIsNone(stations["3"]["latitude"])
+
+    def test_invalid_price_rows_quarantined_not_crash(self):
+        path = write_csv([
+            ["1", "GOOD", "Addr", "Dallas", "TX", "1", "3.000"],
+            ["2", "BLANK PRICE", "Addr", "Dallas", "TX", "1", ""],
+            ["3", "TEXT PRICE", "Addr", "Dallas", "TX", "1", "N/A"],
+            ["4", "ZERO PRICE", "Addr", "Dallas", "TX", "1", "0"],
+            ["", "NO ID", "Addr", "Dallas", "TX", "1", "3.100"],
+            ["5", "", "Addr", "Dallas", "TX", "1", "3.100"],
+        ])
+        stations, stats = parse_csv_stations(path)
+        self.assertEqual(list(stations.keys()), ["1"])
+        self.assertEqual(stats["invalid_price_rows"], 3)
+        self.assertEqual(stats["invalid_rows"], 2)
+        self.assertEqual(stats["us_rows_kept"], 1)
+
+    def test_poi_outside_usa_rejected_falls_back_to_centroid(self):
+        stations = {"9": {"name": "X", "address": "", "city": "Dallas",
+                          "state": "TX", "price": Decimal("3.0")}}
+        cache = {"9": {"status": "ok", "lat": 43.65, "lng": -79.38}}  # Toronto
+        counts = assign_coordinates(
+            stations, cache, {"dallas|TX": (32.7767, -96.7970)})
+        self.assertEqual(counts["poi_rejected"], 1)
+        self.assertEqual(counts["city"], 1)
+        self.assertEqual(stations["9"]["geocode_precision"],
+                         Station.PRECISION_CITY)
+
+
+class LoaderAtomicityTests(TestCase):
+    """The catalogue swap is atomic: a failed reload keeps old data."""
+
+    def test_failed_reload_keeps_existing_catalogue(self):
+        from django.core.management import call_command
+
+        Station.objects.create(
+            opis_id="old1", name="Old Stop", city="Dallas", state="TX",
+            price=Decimal("3.0000"), latitude=32.7767, longitude=-96.7970,
+            geocode_precision=Station.PRECISION_CITY)
+        path = write_csv([
+            ["1", "NEW STOP", "Addr", "Dallas", "TX", "1", "3.000"],
+        ])
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("bulk_create exploded")
+
+        original = Station.objects.bulk_create
+        Station.objects.bulk_create = boom
+        try:
+            with self.assertRaises(RuntimeError):
+                call_command("load_stations", csv=str(path), verbosity=0)
+        finally:
+            Station.objects.bulk_create = original
+        # Delete + insert rolled back: the old catalogue survives.
+        self.assertTrue(Station.objects.filter(opis_id="old1").exists())
+        self.assertFalse(Station.objects.filter(opis_id="1").exists())
 
 
 if __name__ == "__main__":

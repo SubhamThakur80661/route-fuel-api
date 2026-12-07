@@ -5,16 +5,21 @@ Kept intentionally small: SQLite for the station catalogue, DRF for the API,
 and Django's local-memory cache for route/geocode response caching.
 """
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEBUG = os.environ.get("DEBUG", "").lower() in ("1", "true", "yes")
+# The test runner must work on a fresh clone with no env setup
+# (`python manage.py test`); tests never serve traffic, so a
+# throwaway key is safe there. Production stays fail-closed.
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "")
 if not SECRET_KEY:
-    if DEBUG:
-        # Local development only; never used when DEBUG is off.
+    if DEBUG or RUNNING_TESTS:
+        # Local development / tests only; never used in production.
         SECRET_KEY = "dev-only-route-fuel-api-key"
     else:
         from django.core.exceptions import ImproperlyConfigured
@@ -79,7 +84,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 if not DEBUG:

@@ -4,10 +4,19 @@ Runtime use is limited to resolving the user's start/finish text (at most
 two lookups per request, both cached for 24h). Station geocoding happens
 offline in the ``load_stations`` management command — never at request time.
 
+Coordinates are validated against a bundled coarse USA boundary
+(``us_boundary``): raw "lat,lng" input and geocoded results outside the
+USA are rejected (the assignment scope is US routes only).
+
 Nominatim fair use: max 1 request/second, valid User-Agent, no bulk
 geocoding against the public instance beyond cached one-off lookups. A
 process-wide throttle enforces the 1 req/s spacing across threads.
+
+Autocomplete (``suggest_places``) queries the local place index first
+(``places`` — prefix + population ranking) and only falls back to
+Nominatim when the index has fewer than 3 hits.
 """
+import hashlib
 import logging
 import re
 import threading
@@ -17,15 +26,11 @@ from django.conf import settings
 from django.core.cache import cache
 
 from .upstream import UpstreamError, get_json
+from .us_boundary import in_usa
 
 logger = logging.getLogger(__name__)
 
 _COORD_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
-
-# Loose bounding box for the USA (covers AK/HI/PR): raw "lat,lng" input
-# outside it is rejected, since the assignment scope is US routes only.
-US_BBOX_LAT = (15.0, 72.0)
-US_BBOX_LNG = (-180.0, -60.0)
 
 _throttle_lock = threading.Lock()
 _last_call_at = 0.0
@@ -42,8 +47,22 @@ def _throttle():
         _last_call_at = time.monotonic()
 
 
+def _hashed_key(prefix, text):
+    """Cache key without spaces/commas (Memcached-safe, no warnings)."""
+    digest = hashlib.sha256(text.strip().lower().encode("utf-8")).hexdigest()
+    return f"{prefix}:{digest[:32]}"
+
+
 class GeocodeError(Exception):
-    """Raised when a place cannot be resolved to coordinates (HTTP 400)."""
+    """Raised when a place cannot be resolved to coordinates (HTTP 400).
+
+    ``field`` names the request field that failed ("start"/"finish")
+    when the planner tags it, so the API can point at the right input.
+    """
+
+    def __init__(self, message, field=None):
+        super().__init__(message)
+        self.field = field
 
 
 def parse_coordinates(text):
@@ -57,11 +76,6 @@ def parse_coordinates(text):
     return None
 
 
-def _in_us_bbox(lat, lng):
-    return US_BBOX_LAT[0] <= lat <= US_BBOX_LAT[1] and \
-        US_BBOX_LNG[0] <= lng <= US_BBOX_LNG[1]
-
-
 def geocode_cache_key(text):
     """Cache key for a place-name lookup.
 
@@ -70,7 +84,7 @@ def geocode_cache_key(text):
     """
     if _COORD_RE.match(text or ""):
         return None
-    return f"geocode:{text.strip().lower()}"
+    return _hashed_key("geocode", text)
 
 
 def geocode_place(text):
@@ -82,7 +96,7 @@ def geocode_place(text):
     """
     coords = parse_coordinates(text)
     if coords:
-        if not _in_us_bbox(*coords):
+        if not in_usa(*coords):
             raise GeocodeError(
                 f"Coordinates '{text.strip()}' are outside the USA; "
                 "this service only plans routes within the USA."
@@ -90,7 +104,7 @@ def geocode_place(text):
         return coords[0], coords[1], f"{coords[0]}, {coords[1]}"
     if _COORD_RE.match(text or ""):
         # 'lat,lng'-shaped but not a valid earth coordinate pair, so it
-        # cannot be inside the US bounding box either.
+        # cannot be inside the USA either.
         raise GeocodeError(
             f"Coordinates '{text.strip()}' are outside the USA; "
             "this service only plans routes within the USA."
@@ -130,30 +144,39 @@ def geocode_place(text):
         logger.warning("geocoding result malformed: %s", exc)
         raise UpstreamError(
             "Geocoding service returned a malformed response.") from exc
+    if not in_usa(value[0], value[1]):
+        raise GeocodeError(f"Could not find a US location matching '{text}'.")
     cache.set(key, value)
     return value
 
 
 SUGGEST_MIN_QUERY_LEN = 3
 SUGGEST_CACHE_TIMEOUT_S = 60 * 60  # 1h: place names change slowly
+SUGGEST_LIMIT = 5
+SUGGEST_LOCAL_MIN_HITS = 3  # below this, merge Nominatim results
+
+_STATE_NAME_TO_CODE = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR",
+    "california": "CA", "colorado": "CO", "connecticut": "CT",
+    "delaware": "DE", "district of columbia": "DC", "florida": "FL",
+    "georgia": "GA", "hawaii": "HI", "idaho": "ID", "illinois": "IL",
+    "indiana": "IN", "iowa": "IA", "kansas": "KS", "kentucky": "KY",
+    "louisiana": "LA", "maine": "ME", "maryland": "MD",
+    "massachusetts": "MA", "michigan": "MI", "minnesota": "MN",
+    "mississippi": "MS", "missouri": "MO", "montana": "MT",
+    "nebraska": "NE", "nevada": "NV", "new hampshire": "NH",
+    "new jersey": "NJ", "new mexico": "NM", "new york": "NY",
+    "north carolina": "NC", "north dakota": "ND", "ohio": "OH",
+    "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA",
+    "puerto rico": "PR", "rhode island": "RI", "south carolina": "SC",
+    "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT",
+    "vermont": "VT", "virginia": "VA", "washington": "WA",
+    "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
+}
 
 
-def suggest_places(query):
-    """Return up to 5 US place suggestions for an autocomplete query.
-
-    Returns [{"label": ..., "lat": ..., "lng": ...}]. Queries shorter
-    than 3 characters return [] without an upstream call. Results are
-    cached for 1h and share the Nominatim 1 req/s throttle.
-    """
-    text = (query or "").strip()
-    if len(text) < SUGGEST_MIN_QUERY_LEN:
-        return []
-
-    key = f"suggest:{text.lower()}"
-    cached = cache.get(key)
-    if cached is not None:
-        return cached
-
+def _nominatim_suggestions(text):
+    """Nominatim fallback suggestions in the local index's shape."""
     _status, results = get_json(
         f"{settings.NOMINATIM_BASE_URL}/search",
         params={
@@ -161,6 +184,7 @@ def suggest_places(query):
             "format": "jsonv2",
             "limit": 5,
             "countrycodes": "us",
+            "addressdetails": 1,
         },
         headers={"User-Agent": settings.HTTP_USER_AGENT},
         timeout=15,
@@ -174,12 +198,56 @@ def suggest_places(query):
     suggestions = []
     for item in results:
         try:
-            suggestions.append({
-                "label": item.get("display_name", text),
-                "lat": round(float(item["lat"]), 6),
-                "lng": round(float(item["lon"]), 6),
-            })
+            lat = round(float(item["lat"]), 6)
+            lng = round(float(item["lon"]), 6)
         except (KeyError, TypeError, ValueError):
             continue  # skip malformed entries, keep the rest
+        if not in_usa(lat, lng):
+            continue
+        address = item.get("address") or {}
+        name = (address.get("city") or address.get("town")
+                or address.get("village") or item.get("name")
+                or (item.get("display_name") or text).split(",")[0].strip())
+        state = _STATE_NAME_TO_CODE.get(
+            (address.get("state") or "").strip().lower(), "")
+        label = f"{name}, {state}" if state else name
+        suggestions.append({
+            "name": name, "state": state, "label": label,
+            "lat": lat, "lng": lng, "type": "place",
+        })
+    return suggestions
+
+
+def suggest_places(query):
+    """Return up to 5 ranked US place suggestions for autocomplete.
+
+    Each item is {"name", "state", "label", "lat", "lng", "type"}.
+    The local place index (prefix + population ranking) answers
+    first; Nominatim results are merged in only when the index has
+    fewer than 3 hits. Queries shorter than 3 characters return []
+    without any lookup. Merged results are cached for 1h.
+    """
+    text = (query or "").strip()
+    if len(text) < SUGGEST_MIN_QUERY_LEN:
+        return []
+
+    key = _hashed_key("suggest", text)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+
+    from .places import search_places
+
+    suggestions = search_places(text, limit=SUGGEST_LIMIT)
+    if len(suggestions) < SUGGEST_LOCAL_MIN_HITS:
+        seen = {(s["name"].lower(), s["state"]) for s in suggestions}
+        for extra in _nominatim_suggestions(text):
+            marker = (extra["name"].lower(), extra["state"])
+            if marker in seen:
+                continue
+            seen.add(marker)
+            suggestions.append(extra)
+            if len(suggestions) >= SUGGEST_LIMIT:
+                break
     cache.set(key, suggestions, timeout=SUGGEST_CACHE_TIMEOUT_S)
     return suggestions

@@ -26,16 +26,16 @@ FAKE_STEPS = [
 ]
 
 
-def fake_route(start, finish):
+def fake_routes(start, finish):
     polyline = RoutePolyline(ROUTE_COORDS, total_miles=900.0)
     geojson = {
         "type": "LineString",
         "coordinates": [[lng, lat] for lat, lng in ROUTE_COORDS],
     }
-    return polyline, geojson, 900.0, 13 * 3600, FAKE_STEPS
+    return [(polyline, geojson, 900.0, 13 * 3600, FAKE_STEPS)]
 
 
-def fake_short_route(start, finish):
+def fake_short_routes(start, finish):
     # 300-mile route: inside the default 500-mile tank range.
     coords = ROUTE_COORDS[:11]
     polyline = RoutePolyline(coords, total_miles=300.0)
@@ -43,7 +43,7 @@ def fake_short_route(start, finish):
         "type": "LineString",
         "coordinates": [[lng, lat] for lat, lng in coords],
     }
-    return polyline, geojson, 300.0, 5 * 3600, FAKE_STEPS
+    return [(polyline, geojson, 300.0, 5 * 3600, FAKE_STEPS)]
 
 
 def fake_geocode(text):
@@ -84,7 +84,7 @@ class RouteFuelApiTests(TestCase):
         self.assertEqual(resp.json()["stations_loaded"], 0)
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
-    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    @patch("fuelroute.services.planner.get_routes", side_effect=fake_routes)
     def test_plan_picks_cheap_station(self, _route, _geo):
         resp = self.client.post(
             "/api/route-fuel/",
@@ -104,7 +104,7 @@ class RouteFuelApiTests(TestCase):
                          "Head east on I-40")
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
-    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    @patch("fuelroute.services.planner.get_routes", side_effect=fake_routes)
     def test_infeasible_returns_422_with_segment(self, _route, _geo):
         Station.objects.all().delete()
         resp = self.client.post(
@@ -113,7 +113,7 @@ class RouteFuelApiTests(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 422)
-        self.assertIn("uncovered_segment_miles", resp.json()["detail"])
+        self.assertIn("uncovered_segment_miles", resp.json()["error"]["detail"])
 
     def test_validation_error(self):
         resp = self.client.post("/api/route-fuel/", {"start": "X"}, format="json")
@@ -121,7 +121,7 @@ class RouteFuelApiTests(TestCase):
         self.assertIn("error", resp.json())
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
-    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    @patch("fuelroute.services.planner.get_routes", side_effect=fake_routes)
     def test_cache_hit_rebuilds_identity(self, _route, _geo):
         first = self.client.post(
             "/api/route-fuel/",
@@ -155,8 +155,8 @@ class RouteFuelApiTests(TestCase):
     def test_totals_equal_sum_of_rounded_stop_costs(self):
         with patch("fuelroute.services.planner.geocode_place",
                    side_effect=fake_geocode), \
-             patch("fuelroute.services.planner.get_route",
-                   side_effect=fake_route):
+             patch("fuelroute.services.planner.get_routes",
+                   side_effect=fake_routes):
             resp = self.client.post(
                 "/api/route-fuel/",
                 {"start": "Start City", "finish": "Finish City"},
@@ -174,7 +174,7 @@ class RouteFuelApiTests(TestCase):
             data["totals"]["fuel_remaining_on_arrival_gallons"], delta=0.05)
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
-    @patch("fuelroute.services.planner.get_route", side_effect=fake_short_route)
+    @patch("fuelroute.services.planner.get_routes", side_effect=fake_short_routes)
     def test_zero_stop_trip_still_has_consumption_cost(self, _route, _geo):
         resp = self.client.post(
             "/api/route-fuel/",
@@ -197,7 +197,7 @@ class RouteFuelApiTests(TestCase):
             delta=0.001)
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
-    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    @patch("fuelroute.services.planner.get_routes", side_effect=fake_routes)
     def test_consumption_cost_uses_weighted_average_price(self, _route, _geo):
         resp = self.client.post(
             "/api/route-fuel/",
@@ -229,7 +229,8 @@ class RouteFuelApiTests(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 400)
-        self.assertIn("outside the USA", resp.json()["error"])
+        self.assertIn("outside the USA", resp.json()["error"]["message"])
+        self.assertEqual(resp.json()["error"]["code"], "outside_usa")
 
     def test_same_start_and_finish_return_400(self):
         resp = self.client.post(
@@ -238,7 +239,7 @@ class RouteFuelApiTests(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json()["error"],
+        self.assertEqual(resp.json()["error"]["message"],
                          "Start and finish are the same location.")
 
     def test_start_finish_within_a_mile_return_400(self):
@@ -249,10 +250,10 @@ class RouteFuelApiTests(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json()["error"],
+        self.assertEqual(resp.json()["error"]["message"],
                          "Start and finish are the same location.")
 
-    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    @patch("fuelroute.services.planner.get_routes", side_effect=fake_routes)
     def test_coordinate_input_makes_no_geocode_calls(self, _route):
         resp = self.client.post(
             "/api/route-fuel/",
@@ -264,7 +265,7 @@ class RouteFuelApiTests(TestCase):
                          {"geocodes": 0, "routes": 1})
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
-    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    @patch("fuelroute.services.planner.get_routes", side_effect=fake_routes)
     def test_meta_external_calls_and_price_source(self, _route, _geo):
         resp = self.client.post(
             "/api/route-fuel/",
@@ -302,7 +303,7 @@ class RouteFuelApiTests(TestCase):
         self.assertIn("error", resp.json())
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
-    @patch("fuelroute.services.planner.get_route",
+    @patch("fuelroute.services.planner.get_routes",
            side_effect=UpstreamError("Routing service unavailable: boom"))
     def test_upstream_routing_error_returns_502(self, _route, _geo):
         resp = self.client.post(
@@ -333,10 +334,10 @@ class PartialStartReserveApiTests(TestCase):
             geocode_precision=Station.PRECISION_NOMINATIM,
         )
 
-    def _post(self, body, route=fake_route):
+    def _post(self, body, route=fake_routes):
         with patch("fuelroute.services.planner.geocode_place",
                    side_effect=fake_geocode), \
-             patch("fuelroute.services.planner.get_route",
+             patch("fuelroute.services.planner.get_routes",
                    side_effect=route):
             return self.client.post("/api/route-fuel/", body, format="json")
 
@@ -390,12 +391,12 @@ class PartialStartReserveApiTests(TestCase):
         )
         # 300-mi route: full tank needs no stop; 40% (20 gal) does.
         full = self._post({"start": "Start City", "finish": "Finish City"},
-                          route=fake_short_route)
+                          route=fake_short_routes)
         self.assertEqual(full.json()["totals"]["stops"], 0)
         resp = self._post(
             {"start": "Start City", "finish": "Finish City",
              "initial_fuel_fraction": 0.4},
-            route=fake_short_route)
+            route=fake_short_routes)
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["totals"]["stops"], 1)
@@ -419,9 +420,9 @@ class PartialStartReserveApiTests(TestCase):
         resp = self._post(
             {"start": "Start City", "finish": "Finish City",
              "initial_fuel_fraction": 0.0},
-            route=fake_short_route)
+            route=fake_short_routes)
         self.assertEqual(resp.status_code, 422)
-        self.assertIn("no fuel", resp.json()["error"])
+        self.assertIn("no fuel", resp.json()["error"]["message"])
 
     def test_zero_start_with_station_at_origin_works(self):
         Station.objects.create(
@@ -437,7 +438,7 @@ class PartialStartReserveApiTests(TestCase):
         resp = self._post(
             {"start": "Start City", "finish": "Finish City",
              "initial_fuel_fraction": 0.0},
-            route=fake_short_route)
+            route=fake_short_routes)
         self.assertEqual(resp.status_code, 200)
         totals = resp.json()["totals"]
         # Cheapest fuel is at the origin: buy all 30 gal there.
@@ -455,7 +456,7 @@ class PartialStartReserveApiTests(TestCase):
         resp = self._post(
             {"start": "Start City", "finish": "Finish City",
              "arrival_reserve_gallons": 25},
-            route=fake_short_route)
+            route=fake_short_routes)
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["totals"]["stops"], 1)
@@ -498,39 +499,301 @@ class PartialStartReserveApiTests(TestCase):
         self.assertEqual(health_cls.permission_classes, [AllowAny])
 
 
+def fake_two_routes(start, finish):
+    """Two alternatives: slow/cheap-fuel vs fast (same endpoints)."""
+    polyline = RoutePolyline(ROUTE_COORDS, total_miles=900.0)
+    geojson = {
+        "type": "LineString",
+        "coordinates": [[lng, lat] for lat, lng in ROUTE_COORDS],
+    }
+    # Alternative 1 is shorter (850 mi) and faster (10 h) but its
+    # stations sit at the same places; fuel cost differs by distance.
+    fast_polyline = RoutePolyline(ROUTE_COORDS, total_miles=850.0)
+    return [
+        (polyline, geojson, 900.0, 13 * 3600, FAKE_STEPS),
+        (fast_polyline, geojson, 850.0, 10 * 3600, FAKE_STEPS),
+    ]
+
+
+class AuditFixApiTests(TestCase):
+    """P0 audit fixes: labels, US validation, alternatives, marginals."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+        # Cheap at route mile ~450, pricey at ~300, mid at ~650.
+        Station.objects.create(
+            opis_id="1", name="Cheap Stop", city="Midway", state="OK",
+            address="I-40 Exit 1", price=Decimal("3.0000"),
+            price_observations=3, price_min=Decimal("2.9000"),
+            price_max=Decimal("3.1000"),
+            latitude=35.0, longitude=-92.25,
+            geocode_precision=Station.PRECISION_NOMINATIM,
+        )
+        Station.objects.create(
+            opis_id="2", name="Pricey Stop", city="Early", state="OK",
+            price=Decimal("4.5000"), latitude=35.0, longitude=-94.83,
+            geocode_precision=Station.PRECISION_CITY,
+        )
+        Station.objects.create(
+            opis_id="3", name="Mid Stop", city="Late", state="OK",
+            price=Decimal("3.5000"), latitude=35.0, longitude=-88.81,
+            geocode_precision=Station.PRECISION_NOMINATIM,
+        )
+
+    def _post(self, body, route=fake_routes, geocode=fake_geocode):
+        with patch("fuelroute.services.planner.geocode_place",
+                   side_effect=geocode), \
+             patch("fuelroute.services.planner.get_routes",
+                   side_effect=route):
+            return self.client.post("/api/route-fuel/", body, format="json")
+
+    def test_labels_preserved_and_input_type(self):
+        resp = self._post({
+            "start": "35.0,-100.0", "finish": "35.0,-84.5",
+            "start_label": "Oklahoma City, OK",
+            "finish_label": "Nashville, TN",
+        }, geocode=lambda t: {"35.0,-100.0": (35.0, -100.0, "35.0,-100.0"),
+                              "35.0,-84.5": (35.0, -84.5, "35.0,-84.5")}[t])
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["start"]["query"], "Oklahoma City, OK")
+        self.assertEqual(data["finish"]["query"], "Nashville, TN")
+        self.assertEqual(data["start"]["input_type"], "coordinates")
+        self.assertEqual(data["finish"]["input_type"], "coordinates")
+
+    def test_place_input_type(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        data = resp.json()
+        self.assertEqual(data["start"]["input_type"], "place")
+        self.assertEqual(data["start"]["query"], "Start City")
+
+    def test_toronto_mexico_city_vancouver_return_400(self):
+        for coords in ("43.6532,-79.3832", "19.4326,-99.1332",
+                       "49.2827,-123.1207"):
+            resp = self.client.post(
+                "/api/route-fuel/",
+                {"start": coords, "finish": "35.0,-100.0"}, format="json")
+            self.assertEqual(resp.status_code, 400, coords)
+            self.assertEqual(resp.json()["error"]["code"], "outside_usa")
+
+    def test_chicago_coordinates_accepted(self):
+        resp = self._post(
+            {"start": "41.8781,-87.6298", "finish": "35.0,-84.5"},
+            geocode=lambda t: (41.8781, -87.6298, "Chicago")
+            if t.startswith("41") else (35.0, -84.5, "Finish"))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_honolulu_returns_422_coverage(self):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "21.3099,-157.8581", "finish": "35.0,-100.0"},
+            format="json")
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(resp.json()["error"]["code"], "outside_coverage")
+
+    def test_savings_fields_and_aliases(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        totals = resp.json()["totals"]
+        for key in ("en_route_spend_usd", "total_fuel_cost_usd",
+                    "fillup_baseline_spend_usd",
+                    "fillup_baseline_arrival_gallons",
+                    "leftover_credit_usd", "baseline_leftover_credit_usd",
+                    "savings_vs_fillup_usd", "savings_vs_fillup_pct",
+                    "spend_saving_vs_fillup_usd",
+                    "unit_price_usd_per_gallon"):
+            self.assertIn(key, totals)
+        self.assertEqual(totals["en_route_spend_usd"], totals["fuel_cost_usd"])
+        self.assertEqual(totals["total_fuel_cost_usd"],
+                         totals["consumption_cost_usd"])
+        # Like-for-like identity: savings = baseline net - optimal net.
+        baseline_net = (totals["fillup_baseline_spend_usd"]
+                        - totals["baseline_leftover_credit_usd"])
+        optimal_net = (totals["fuel_cost_usd"] - totals["leftover_credit_usd"])
+        self.assertAlmostEqual(
+            baseline_net - optimal_net, totals["savings_vs_fillup_usd"],
+            delta=0.05)
+        self.assertGreaterEqual(totals["savings_vs_fillup_usd"], -0.01)
+
+    def test_stop_payload_new_fields_and_marginal(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        stop = resp.json()["fuel_stops"][0]
+        self.assertEqual(stop["address"], "I-40 Exit 1")
+        self.assertEqual(stop["price_observations"], 3)
+        self.assertEqual(stop["price_min_usd"], 2.9)
+        self.assertEqual(stop["price_max_usd"], 3.1)
+        self.assertIn("route_point_latitude", stop)
+        self.assertIn("route_point_longitude", stop)
+        # The only reachable cheap stop: removing it forces the $4.50
+        # station (or infeasibility) — marginal must be a number >= 0
+        # or null with the plan still valid.
+        self.assertIn("marginal_saving_usd", stop)
+        if stop["marginal_saving_usd"] is not None:
+            self.assertGreaterEqual(stop["marginal_saving_usd"], 0)
+
+    def test_required_stop_marginal_is_null(self):
+        Station.objects.filter(opis_id__in=["2", "3"]).delete()
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        stop = resp.json()["fuel_stops"][0]
+        # Without the single station the 900-mi trip is infeasible.
+        self.assertIsNone(stop["marginal_saving_usd"])
+
+    def test_exclude_station_ids_replans(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "exclude_station_ids": ["1"]})
+        self.assertEqual(resp.status_code, 200)
+        ids = [s["opis_id"] for s in resp.json()["fuel_stops"]]
+        self.assertNotIn("1", ids)
+        self.assertEqual(
+            resp.json()["parameters"]["excluded_station_ids"], ["1"])
+
+    def test_alternatives_cheapest_selected_fastest_flagged(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"},
+                          route=fake_two_routes)
+        data = resp.json()
+        self.assertEqual(len(data["alternatives"]), 2)
+        self.assertEqual(data["meta"]["alternatives_considered"], 2)
+        fastest = [a for a in data["alternatives"] if a["is_fastest"]]
+        cheapest = [a for a in data["alternatives"] if a["is_cheapest_fuel"]]
+        self.assertEqual(len(fastest), 1)
+        self.assertEqual(len(cheapest), 1)
+        self.assertEqual(fastest[0]["duration_minutes"], 600.0)
+        # Default selection is the cheapest-fuel alternative.
+        self.assertEqual(data["selected_route_index"], cheapest[0]["index"])
+        self.assertEqual(data["totals"]["fuel_cost_usd"],
+                         cheapest[0]["en_route_spend_usd"])
+        for alt in data["alternatives"]:
+            self.assertIn("stop_count", alt)
+            self.assertIn("distance_miles", alt)
+
+    def test_route_index_selects_alternative(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "route_index": 0}, route=fake_two_routes)
+        data = resp.json()
+        self.assertEqual(data["selected_route_index"], 0)
+        self.assertEqual(data["route"]["distance_miles"], 900.0)
+
+    def test_geometry_modes(self):
+        full = self._post({"start": "Start City", "finish": "Finish City"})
+        simp = self._post({"start": "Start City", "finish": "Finish City",
+                           "geometry": "simplified"})
+        none = self._post({"start": "Start City", "finish": "Finish City",
+                           "geometry": "none"})
+        full_coords = full.json()["route"]["geojson"]["geometry"]["coordinates"]
+        simp_coords = simp.json()["route"]["geojson"]["geometry"]["coordinates"]
+        self.assertLessEqual(len(simp_coords), len(full_coords))
+        self.assertEqual(simp.json()["route"]["geometry_format"], "simplified")
+        self.assertIsNone(none.json()["route"]["geojson"])
+        self.assertEqual(none.json()["route"]["geometry_format"], "none")
+
+    def test_min_stop_arrival_via_api(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "min_stop_arrival_gallons": 2,
+                           "min_purchase_gallons": 5,
+                           "stop_penalty_usd": 3,
+                           "arrival_reserve_gallons": 5})
+        self.assertEqual(resp.status_code, 200)
+        for stop in resp.json()["fuel_stops"]:
+            self.assertGreaterEqual(stop["fuel_on_arrival_gallons"], 1.9)
+            self.assertGreaterEqual(stop["gallons_bought"], 4.99)
+        self.assertGreaterEqual(
+            resp.json()["totals"]["fuel_remaining_on_arrival_gallons"], 4.99)
+
+    def test_422_envelope_has_suggestion_and_geometry(self):
+        Station.objects.all().delete()
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        self.assertEqual(resp.status_code, 422)
+        error = resp.json()["error"]
+        self.assertEqual(error["code"], "infeasible_route")
+        self.assertIn("No station is reachable between mile", error["message"])
+        detail = error["detail"]
+        self.assertIn("suggested_range_miles", detail)
+        self.assertIn("route_geojson", detail)
+        self.assertGreaterEqual(detail["suggested_range_miles"],
+                                detail["gap_miles"])
+
+    def test_validation_error_envelope_fields(self):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "X", "finish": "Y", "min_stop_arrival_gallons": 999},
+            format="json")
+        self.assertEqual(resp.status_code, 400)
+        error = resp.json()["error"]
+        self.assertEqual(error["code"], "validation_error")
+        self.assertIn("fields", error)
+
+
 class GeocodeSuggestTests(TestCase):
+    """Autocomplete: local US place index first, Nominatim fallback."""
+
     def setUp(self):
         from django.core.cache import cache
         cache.clear()
         self.client = APIClient()
 
-    def _fake_get_json(self, url, params=None, headers=None, timeout=None,
-                       throttle=None, service=None):
-        self.captured_params = params
-        return 200, [
-            {"display_name": "Dallas, Dallas County, Texas, United States",
-             "lat": "32.7762719", "lon": "-96.7968559"},
-            {"display_name": "Dallas, Polk County, Oregon, United States",
-             "lat": "44.9198", "lon": "-123.3150"},
-            {"display_name": "malformed entry without coordinates"},
-        ]
-
-    def test_suggest_returns_label_lat_lng_shape(self):
-        with patch("fuelroute.services.geocoding.get_json",
-                   side_effect=self._fake_get_json):
-            resp = self.client.get("/api/geocode-suggest/", {"q": "dalla"})
+    def _suggest(self, q):
+        resp = self.client.get("/api/geocode-suggest/", {"q": q})
         self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        # Malformed entries are skipped; shape is label/lat/lng.
-        self.assertEqual(len(data), 2)
+        return resp.json()
+
+    def test_chic_ranks_chicago_first(self):
+        data = self._suggest("chic")
+        self.assertEqual(data[0]["name"], "Chicago")
+        self.assertEqual(data[0]["state"], "IL")
+        self.assertEqual(data[0]["label"], "Chicago, IL")
+
+    def test_dalla_ranks_dallas_tx_first(self):
+        data = self._suggest("dalla")
+        self.assertEqual((data[0]["name"], data[0]["state"]), ("Dallas", "TX"))
+
+    def test_new_y_ranks_new_york_first(self):
+        data = self._suggest("new y")
+        self.assertEqual((data[0]["name"], data[0]["state"]), ("New York", "NY"))
+
+    def test_seatt_ranks_seattle_first(self):
+        data = self._suggest("seatt")
+        self.assertEqual((data[0]["name"], data[0]["state"]), ("Seattle", "WA"))
+
+    def test_springf_returns_multiple_springfields_with_states(self):
+        data = self._suggest("springf")
+        springfields = [d for d in data if d["name"] == "Springfield"]
+        self.assertGreaterEqual(len(springfields), 3)
+        states = {d["state"] for d in springfields}
+        self.assertTrue({"MO", "MA", "IL"} <= states)
+        # Ranked by population: Missouri Springfield first.
+        self.assertEqual(springfields[0]["state"], "MO")
+
+    def test_suggestion_shape(self):
+        data = self._suggest("dalla")
         self.assertEqual(
-            data[0],
-            {"label": "Dallas, Dallas County, Texas, United States",
-             "lat": 32.776272, "lng": -96.796856})
-        # US-only search, capped at 5.
-        self.assertEqual(self.captured_params["countrycodes"], "us")
-        self.assertEqual(self.captured_params["limit"], 5)
-        self.assertEqual(self.captured_params["q"], "dalla")
+            set(data[0].keys()), {"name", "state", "label", "lat", "lng", "type"})
+
+    def test_local_hits_skip_upstream(self):
+        with patch("fuelroute.services.geocoding.get_json") as mock_get:
+            self._suggest("chic")
+        mock_get.assert_not_called()
+
+    def test_fallback_merges_nominatim_when_few_local_hits(self):
+        def fake_get_json(url, params=None, headers=None, timeout=None,
+                          throttle=None, service=None):
+            return 200, [
+                {"display_name": "Zzxville, Some County, Texas, United States",
+                 "lat": "31.0", "lon": "-98.0",
+                 "address": {"state": "Texas"}},
+                {"display_name": "Toronto, Ontario, Canada",
+                 "lat": "43.65", "lon": "-79.38",
+                 "address": {"state": "Ontario"}},
+                {"display_name": "malformed entry without coordinates"},
+            ]
+        with patch("fuelroute.services.geocoding.get_json",
+                   side_effect=fake_get_json) as mock_get:
+            data = self._suggest("zzxv")
+        mock_get.assert_called_once()
+        labels = [d["label"] for d in data]
+        self.assertIn("Zzxville, TX", labels)
+        # Non-US fallback results are filtered by the boundary check.
+        self.assertFalse(any("Toronto" in label for label in labels))
 
     def test_short_query_returns_empty_without_upstream_call(self):
         with patch("fuelroute.services.geocoding.get_json") as mock_get:
@@ -542,19 +805,24 @@ class GeocodeSuggestTests(TestCase):
         mock_get.assert_not_called()
 
     def test_suggest_results_are_cached(self):
+        # "zzxv" has no local hits, so the fallback runs once and the
+        # merged result is cached for the case-insensitive repeat.
+        def fake_get_json(url, params=None, headers=None, timeout=None,
+                          throttle=None, service=None):
+            return 200, []
         with patch("fuelroute.services.geocoding.get_json",
-                   side_effect=self._fake_get_json) as mock_get:
-            first = self.client.get("/api/geocode-suggest/", {"q": "dalla"})
-            second = self.client.get("/api/geocode-suggest/", {"q": "Dalla"})
+                   side_effect=fake_get_json) as mock_get:
+            first = self.client.get("/api/geocode-suggest/", {"q": "zzxv"})
+            second = self.client.get("/api/geocode-suggest/", {"q": "Zzxv"})
         self.assertEqual(first.json(), second.json())
         self.assertEqual(mock_get.call_count, 1)
 
     def test_suggest_upstream_failure_returns_502(self):
         with patch("fuelroute.services.geocoding.get_json",
                    side_effect=UpstreamError("Geocoding service unavailable")):
-            resp = self.client.get("/api/geocode-suggest/", {"q": "dalla"})
+            resp = self.client.get("/api/geocode-suggest/", {"q": "zzxv"})
         self.assertEqual(resp.status_code, 502)
-        self.assertIn("error", resp.json())
+        self.assertEqual(resp.json()["error"]["code"], "upstream_unavailable")
 
     def test_suggest_endpoint_is_throttled(self):
         from django.conf import settings

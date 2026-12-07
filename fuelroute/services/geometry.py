@@ -89,7 +89,17 @@ class RoutePolyline:
 
         along_miles is scaled so the polyline end equals the OSRM distance.
         """
+        along, perp, _plat, _plng = self.project_full(lat, lng)
+        return along, perp
+
+    def project_full(self, lat, lng):
+        """Return (along_miles, detour_miles, proj_lat, proj_lng).
+
+        The projection point is where the station's detour leaves the
+        route — the API exposes it so the demo can draw the detour leg.
+        """
         best_along, best_perp = 0.0, float("inf")
+        best_point = self.coords[0] if self.coords else (lat, lng)
         # Miles per degree of latitude is >= ~68.7 everywhere; using the
         # minimum keeps the degree margins conservative (never rejects a
         # segment that could beat best_perp).
@@ -128,8 +138,10 @@ class RoutePolyline:
                 seg_len = self.cumulative[i] - self.cumulative[i - 1]
                 best_along = (self.cumulative[i - 1] + t * seg_len) * self._scale
                 best_perp = perp
+                best_point = (a_lat + t * (b_lat - a_lat),
+                              a_lng + t * (b_lng - a_lng))
                 found = True
-        return best_along, best_perp
+        return best_along, best_perp, best_point[0], best_point[1]
 
 
 def decimate(coords_latlng, min_spacing_miles=1.0):
@@ -142,3 +154,42 @@ def decimate(coords_latlng, min_spacing_miles=1.0):
             out.append(pt)
     out.append(coords_latlng[-1])
     return out
+
+
+def simplify_coords(coords_latlng, tolerance_deg=0.0004):
+    """Douglas-Peucker simplification of a (lat, lng) polyline.
+
+    ``tolerance_deg`` is in degrees (~0.0004° ≈ 45 m): points whose
+    perpendicular deviation from the simplified line stays within the
+    tolerance are dropped. Used for the API's ``geometry=simplified``
+    responses, which shrink a ~1 MB GeoJSON route to a few tens of KB
+    with no visible change at map zoom levels.
+    """
+    n = len(coords_latlng)
+    if n <= 2:
+        return list(coords_latlng)
+    keep = [False] * n
+    keep[0] = keep[-1] = True
+    stack = [(0, n - 1)]
+    while stack:
+        lo, hi = stack.pop()
+        if hi <= lo + 1:
+            continue
+        a_lat, a_lng = coords_latlng[lo]
+        b_lat, b_lng = coords_latlng[hi]
+        dx, dy = b_lng - a_lng, b_lat - a_lat
+        seg_len = math.hypot(dx, dy)
+        worst_i, worst_d = -1, tolerance_deg
+        for i in range(lo + 1, hi):
+            p_lat, p_lng = coords_latlng[i]
+            if seg_len == 0:
+                d = math.hypot(p_lng - a_lng, p_lat - a_lat)
+            else:
+                d = abs((p_lng - a_lng) * dy - (p_lat - a_lat) * dx) / seg_len
+            if d > worst_d:
+                worst_i, worst_d = i, d
+        if worst_i > 0:
+            keep[worst_i] = True
+            stack.append((lo, worst_i))
+            stack.append((worst_i, hi))
+    return [coords_latlng[i] for i in range(n) if keep[i]]

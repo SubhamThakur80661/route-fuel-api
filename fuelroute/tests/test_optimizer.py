@@ -6,6 +6,7 @@ from fuelroute.services.optimizer import (
     Candidate,
     InfeasibleRoute,
     plan_fuel_stops,
+    simulate_fillup,
 )
 
 
@@ -373,6 +374,143 @@ class PartialStartAndReserve(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_fuel_stops([], total_miles=100,
                             arrival_reserve_gallons=51.0)
+
+
+def _seattle_candidates():
+    """Candidates reproducing the live Seattle->Denver plan stops.
+
+    (mile, price, detour) from samples/seattle-denver.json; the
+    optimal plan buys 22.98/4.08/2.05/17.99/20.92/13.02 gal at these.
+    """
+    rows = [
+        (229.6, 3.239, 0.39), (269.9, 3.259, 0.59), (356.4, 3.4257, 0.24),
+        (788.4, 3.3257, 3.07), (966.0, 3.199, 1.41), (1173.6, 3.079, 1.86),
+    ]
+    return [cand(mile, price, detour, name=f"sea{i}")
+            for i, (mile, price, detour) in enumerate(rows)]
+
+
+class SavingsBaselineTests(unittest.TestCase):
+    """Like-for-like savings: fill-up baseline + leftover credit."""
+
+    def test_seattle_fillup_baseline_spend(self):
+        # Filling to full at the same stops costs $383.67 and arrives
+        # with 36.99 gal still in the tank (audit-verified figures).
+        spend, arrival = simulate_fillup(
+            _seattle_candidates(), 1302.84, 500, 10, 50.0)
+        self.assertAlmostEqual(spend, 383.67, delta=0.05)
+        self.assertAlmostEqual(arrival, 36.99, delta=0.05)
+
+    def test_seattle_like_for_like_saving(self):
+        plan = plan_fuel_stops(_seattle_candidates(), 1302.84, 500, 10)
+        self.assertAlmostEqual(plan.total_cost, 261.59, delta=0.05)
+        purchased = sum(s.gallons_bought for s in plan.stops)
+        unit = plan.total_cost / purchased
+        baseline_spend, baseline_arrival = simulate_fillup(
+            [s.candidate for s in plan.stops], 1302.84, 500, 10, 50.0)
+        baseline_net = baseline_spend - baseline_arrival * unit
+        optimal_net = plan.total_cost - plan.arrival_fuel_gallons * unit
+        saving = baseline_net - optimal_net
+        # Spend-only saving is $122.08, but the fill-up plan arrives
+        # holding $119.39 of fuel; like-for-like saving is ~$2.69.
+        self.assertAlmostEqual(baseline_spend - plan.total_cost, 122.08,
+                               delta=0.05)
+        self.assertAlmostEqual(saving, 2.69, delta=0.05)
+        self.assertAlmostEqual(saving / baseline_net * 100, 1.0, delta=0.2)
+
+    def test_reverse_route_savings_consistent(self):
+        # Mirrored synthetic corridor: same stations, opposite
+        # direction. Like-for-like savings % must agree within a
+        # sane band (the old spend-only baseline disagreed wildly).
+        forward = [
+            cand(150, 3.60, 0.4, name="f0"),
+            cand(320, 2.90, 0.8, name="f1"),
+            cand(480, 3.40, 0.3, name="f2"),
+            cand(650, 3.10, 1.2, name="f3"),
+            cand(820, 3.80, 0.5, name="f4"),
+        ]
+        total = 900.0
+        backward = [
+            cand(total - c.mile, c.price, c.detour_miles, name=c.station_id)
+            for c in reversed(forward)
+        ]
+
+        def saving_pct(candidates):
+            plan = plan_fuel_stops(candidates, total, 500, 10)
+            purchased = sum(s.gallons_bought for s in plan.stops)
+            unit = plan.total_cost / purchased if purchased else 0.0
+            base_spend, base_arrival = simulate_fillup(
+                [s.candidate for s in plan.stops], total, 500, 10, 50.0)
+            base_net = base_spend - base_arrival * unit
+            opt_net = plan.total_cost - plan.arrival_fuel_gallons * unit
+            return (base_net - opt_net) / base_net * 100
+
+        fwd = saving_pct(forward)
+        bwd = saving_pct(backward)
+        self.assertGreaterEqual(fwd, 0)
+        self.assertGreaterEqual(bwd, 0)
+        self.assertLess(abs(fwd - bwd), 5.0)
+
+
+class DrivablePlanTests(unittest.TestCase):
+    """min_stop_arrival / min_purchase / stop_penalty behaviour."""
+
+    def test_min_stop_arrival_respected_on_seattle(self):
+        plan = plan_fuel_stops(
+            _seattle_candidates(), 1302.84, 500, 10,
+            arrival_reserve_gallons=5.0, min_stop_arrival_gallons=2.0)
+        self.assertTrue(plan.stops)
+        for stop in plan.stops:
+            self.assertGreaterEqual(stop.arrival_fuel_gallons, 2.0 - 1e-9)
+        self.assertGreaterEqual(plan.arrival_fuel_gallons, 5.0 - 1e-9)
+
+    def test_default_plan_may_arrive_empty_but_safe_does_not(self):
+        plan = plan_fuel_stops(_seattle_candidates(), 1302.84, 500, 10)
+        self.assertTrue(any(s.arrival_fuel_gallons < 2.0 for s in plan.stops))
+        safe = plan_fuel_stops(
+            _seattle_candidates(), 1302.84, 500, 10,
+            arrival_reserve_gallons=5.0, min_stop_arrival_gallons=2.0,
+            min_purchase_gallons=5.0, stop_penalty_usd=3.0)
+        self.assertTrue(all(s.arrival_fuel_gallons >= 2.0 - 1e-9
+                            for s in safe.stops))
+        self.assertTrue(all(s.gallons_bought >= 5.0 - 1e-9
+                            for s in safe.stops))
+
+    def test_min_purchase_respected(self):
+        plan = plan_fuel_stops(
+            _seattle_candidates(), 1302.84, 500, 10,
+            min_purchase_gallons=5.0)
+        for stop in plan.stops:
+            self.assertGreaterEqual(stop.gallons_bought, 5.0 - 1e-9)
+
+    def test_stop_penalty_removes_micro_stop(self):
+        # A slightly-cheaper station 15 mi after another tempts a
+        # 1.6-gal splash; a $3 stop penalty must price it out.
+        candidates = [
+            cand(200, 3.00, 0.5, name="base"),
+            cand(215, 2.98, 0.3, name="micro"),
+            cand(600, 3.20, 0.5, name="late"),
+        ]
+        plain = plan_fuel_stops(candidates, 800, 500, 10)
+        penalised = plan_fuel_stops(
+            candidates, 800, 500, 10, stop_penalty_usd=3.0)
+        self.assertLessEqual(len(penalised.stops), len(plain.stops))
+        # The penalty prices stops into the objective: the penalised
+        # plan's objective (spend + $3/stop) must not be worse.
+        plain_objective = plain.total_cost + 3.0 * len(plain.stops)
+        penalised_objective = penalised.total_cost + 3.0 * len(penalised.stops)
+        self.assertLessEqual(penalised_objective, plain_objective + 1e-9)
+        # And no surviving stop is a sub-5-gallon splash priced at $3.
+        self.assertTrue(all(s.gallons_bought >= 5.0 or len(penalised.stops) == 1
+                            for s in penalised.stops))
+
+    def test_invalid_drivable_params_rejected(self):
+        with self.assertRaises(ValueError):
+            plan_fuel_stops([], 100, 500, 10, min_stop_arrival_gallons=60)
+        with self.assertRaises(ValueError):
+            plan_fuel_stops([], 100, 500, 10, min_purchase_gallons=60)
+        with self.assertRaises(ValueError):
+            plan_fuel_stops([], 100, 500, 10, stop_penalty_usd=-1)
 
 
 if __name__ == "__main__":

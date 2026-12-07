@@ -11,6 +11,15 @@ class RouteFuelRequestSerializer(serializers.Serializer):
         max_length=200,
         help_text="Finish location: place name or 'lat,lng'."
     )
+    start_label = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=200,
+        help_text="Human-readable start label (e.g. from autocomplete); "
+                  "echoed as start.query instead of raw coordinates.",
+    )
+    finish_label = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=200,
+        help_text="Human-readable finish label; echoed as finish.query.",
+    )
     range_miles = serializers.FloatField(
         required=False, default=settings.DEFAULT_RANGE_MILES, min_value=50,
         max_value=1500, help_text="Miles per full tank (default 500).",
@@ -35,13 +44,47 @@ class RouteFuelRequestSerializer(serializers.Serializer):
         help_text="Gallons that must remain in the tank on arrival "
                   "(default 0).",
     )
+    min_stop_arrival_gallons = serializers.FloatField(
+        required=False, default=0.0, min_value=0.0, max_value=500,
+        help_text="Minimum gallons in the tank on arrival at every "
+                  "stop (default 0; Safe plans use 2).",
+    )
+    min_purchase_gallons = serializers.FloatField(
+        required=False, default=0.0, min_value=0.0, max_value=500,
+        help_text="Purchases are rounded up to at least this many "
+                  "gallons, capped by tank space (default 0).",
+    )
+    stop_penalty_usd = serializers.FloatField(
+        required=False, default=0.0, min_value=0.0, max_value=1000,
+        help_text="Fixed cost per stop in the optimiser objective, so "
+                  "micro-stops must earn their place (default 0).",
+    )
+    exclude_station_ids = serializers.ListField(
+        child=serializers.CharField(max_length=32),
+        required=False, default=list,
+        help_text="OPIS station IDs to exclude (e.g. skipped stops).",
+    )
+    route_index = serializers.IntegerField(
+        required=False, allow_null=True, default=None, min_value=0,
+        help_text="Select a specific route alternative by index "
+                  "(default: cheapest-fuel alternative).",
+    )
+    geometry = serializers.ChoiceField(
+        choices=["full", "simplified", "none"],
+        required=False, default="full",
+        help_text="Route geometry detail: full GeoJSON, simplified "
+                  "(Douglas-Peucker, ~45 m tolerance), or none.",
+    )
 
     def validate(self, attrs):
         tank_gallons = attrs["range_miles"] / attrs["mpg"]
-        if attrs["arrival_reserve_gallons"] > tank_gallons:
-            raise serializers.ValidationError({
-                "arrival_reserve_gallons": (
-                    f"Arrival reserve ({attrs['arrival_reserve_gallons']:g} gal) "
-                    f"exceeds the tank capacity ({tank_gallons:.1f} gal)."),
-            })
+        for field in ("arrival_reserve_gallons",
+                      "min_stop_arrival_gallons",
+                      "min_purchase_gallons"):
+            if attrs[field] > tank_gallons:
+                raise serializers.ValidationError({
+                    field: (
+                        f"{field} ({attrs[field]:g} gal) exceeds the "
+                        f"tank capacity ({tank_gallons:.1f} gal)."),
+                })
         return attrs

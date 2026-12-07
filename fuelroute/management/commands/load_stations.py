@@ -31,12 +31,14 @@ Usage: python manage.py load_stations [--csv PATH]
 """
 import csv
 import json
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from fuelroute.models import Station
+from fuelroute.services.us_boundary import in_usa
 
 US_STATE_CODES = frozenset(
     "AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN "
@@ -62,9 +64,13 @@ def parse_csv_stations(csv_path):
         "unique_stations": 0,
         "ids_multiple_observations": 0,
         "ids_price_conflicts": 0,
+        "invalid_price_rows": 0,
+        "invalid_rows": 0,
+        "descriptive_conflicts": 0,
     }
     seen_rows = set()
     observations = {}  # opis_id -> {"fields": {...}, "prices": [Decimal]}
+    conflict_ids = set()
 
     with open(csv_path, newline="", encoding="utf-8") as fh:
         reader = csv.DictReader(fh)
@@ -83,24 +89,38 @@ def parse_csv_stations(csv_path):
             if state not in US_STATE_CODES:
                 stats["non_us_excluded"] += 1
                 continue
-            stats["us_rows_kept"] += 1
 
             opis_id = row["OPIS Truckstop ID"]
-            price = Decimal(row["Retail Price"])
+            if not opis_id or not row["City"] or not row["Truckstop Name"]:
+                stats["invalid_rows"] += 1
+                continue
+            try:
+                price = Decimal(row["Retail Price"])
+            except (InvalidOperation, ValueError):
+                # Quarantine: a blank/non-numeric price must not crash
+                # the load or silently become a station price.
+                stats["invalid_price_rows"] += 1
+                continue
+            if price <= 0:
+                stats["invalid_price_rows"] += 1
+                continue
+            stats["us_rows_kept"] += 1
+
+            fields = {
+                "name": row["Truckstop Name"],
+                "address": row["Address"],
+                "city": row["City"],
+                "state": state,
+            }
             entry = observations.get(opis_id)
             if entry is None:
-                observations[opis_id] = {
-                    "fields": {
-                        "name": row["Truckstop Name"],
-                        "address": row["Address"],
-                        "city": row["City"],
-                        "state": state,
-                    },
-                    "prices": [price],
-                }
+                observations[opis_id] = {"fields": fields, "prices": [price]}
             else:
+                if entry["fields"] != fields:
+                    conflict_ids.add(opis_id)
                 entry["prices"].append(price)
 
+    stats["descriptive_conflicts"] = len(conflict_ids)
     stations = {}
     for opis_id, entry in observations.items():
         prices = entry["prices"]
@@ -111,7 +131,13 @@ def parse_csv_stations(csv_path):
         mean_price = (sum(prices) / len(prices)).quantize(
             _PRICE_QUANTUM, rounding=ROUND_HALF_UP
         )
-        stations[opis_id] = {**entry["fields"], "price": mean_price}
+        stations[opis_id] = {
+            **entry["fields"],
+            "price": mean_price,
+            "price_observations": len(prices),
+            "price_min": min(prices),
+            "price_max": max(prices),
+        }
 
     stats["unique_stations"] = len(stations)
     return stations, stats
@@ -124,15 +150,26 @@ def load_csv_stations(csv_path):
 
 
 def assign_coordinates(stations, geocode_cache, centroids):
-    """Attach (lat, lng, precision) to each station dict. Returns counts."""
-    counts = {"nominatim": 0, "city": 0, "ungeocoded": 0}
+    """Attach (lat, lng, precision) to each station dict. Returns counts.
+
+    Cached POI matches are validated against the USA boundary before
+    being trusted; a POI outside the USA is rejected (counted) and
+    the station falls back to its city centroid.
+    """
+    counts = {"nominatim": 0, "city": 0, "ungeocoded": 0, "poi_rejected": 0}
     for opis_id, st in stations.items():
         cached = geocode_cache.get(opis_id, {})
         if cached.get("status") == "ok":
-            st["latitude"], st["longitude"] = cached["lat"], cached["lng"]
-            st["geocode_precision"] = Station.PRECISION_NOMINATIM
-            counts["nominatim"] += 1
-            continue
+            try:
+                lat, lng = float(cached["lat"]), float(cached["lng"])
+            except (KeyError, TypeError, ValueError):
+                lat = lng = None
+            if lat is not None and in_usa(lat, lng):
+                st["latitude"], st["longitude"] = lat, lng
+                st["geocode_precision"] = Station.PRECISION_NOMINATIM
+                counts["nominatim"] += 1
+                continue
+            counts["poi_rejected"] += 1
         centroid = centroids.get(f"{st['city'].lower()}|{st['state']}")
         if centroid:
             st["latitude"], st["longitude"] = centroid
@@ -161,14 +198,15 @@ class Command(BaseCommand):
 
         counts = assign_coordinates(stations, geocode_cache, centroids)
 
-        Station.objects.all().delete()
-        Station.objects.bulk_create(
-            [
-                Station(opis_id=opis_id, **fields)
-                for opis_id, fields in stations.items()
-            ],
-            batch_size=1000,
-        )
+        # Build every row first, then swap the catalogue atomically:
+        # a failure mid-load must never leave an empty table behind.
+        new_stations = [
+            Station(opis_id=opis_id, **fields)
+            for opis_id, fields in stations.items()
+        ]
+        with transaction.atomic():
+            Station.objects.all().delete()
+            Station.objects.bulk_create(new_stations, batch_size=1000)
 
         total = len(stations)
         usable = counts["nominatim"] + counts["city"]
@@ -192,7 +230,22 @@ class Command(BaseCommand):
             f"{stats['ids_price_conflicts']:,}"
         )
         self.stdout.write(
+            f"  Invalid price rows quarantined: "
+            f"{stats['invalid_price_rows']:,}"
+        )
+        self.stdout.write(
+            f"  Invalid rows skipped (missing ID/city/name): "
+            f"{stats['invalid_rows']:,}"
+        )
+        self.stdout.write(
+            f"  OPIS IDs with descriptive conflicts: "
+            f"{stats['descriptive_conflicts']:,}"
+        )
+        self.stdout.write(
             f"  Geocoded, POI-level (Nominatim): {counts['nominatim']:,}"
+        )
+        self.stdout.write(
+            f"  POI matches rejected (outside USA): {counts['poi_rejected']:,}"
         )
         self.stdout.write(
             f"  Geocoded, city centroid (GeoNames): {counts['city']:,}"

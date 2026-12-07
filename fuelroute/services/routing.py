@@ -1,9 +1,13 @@
 """Driving routes via the public OSRM router (OpenStreetMap data).
 
-Exactly one OSRM call per uncached request. Responses are cached by
-rounded coordinates, so repeat requests make zero external calls.
-OSRM public instance fair use: reasonable request volume, no bulk use.
+Exactly one OSRM call per uncached request. The call asks for up to
+three route alternatives (``alternatives=3``) so the planner can
+compare fuel cost across routes without extra external calls.
+Responses are cached by rounded coordinates, so repeat requests make
+zero external calls. OSRM public instance fair use: reasonable
+request volume, no bulk use.
 """
+import hashlib
 import logging
 import re
 
@@ -25,7 +29,9 @@ class RoutingError(Exception):
 def route_cache_key(start_latlng, finish_latlng):
     """Cache key for a route lookup (planner uses it to count calls)."""
     (s_lat, s_lng), (f_lat, f_lng) = start_latlng, finish_latlng
-    return f"osrm2:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
+    raw = f"{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return f"osrm3:{digest[:32]}"
 
 
 MAX_STEPS = 40
@@ -156,41 +162,9 @@ def _parse_steps(route):
     return folded
 
 
-def get_route(start_latlng, finish_latlng):
-    """Return (RoutePolyline, geojson, distance_miles, duration_s, steps).
-
-    steps is a list of turn-by-turn direction dicts (possibly empty if
-    the router returned none). Raises RoutingError if no driving route
-    exists between the points, UpstreamError if the routing service is
-    unavailable or malformed.
-    """
-    (s_lat, s_lng), (f_lat, f_lng) = start_latlng, finish_latlng
-    key = route_cache_key(start_latlng, finish_latlng)
-    cached = cache.get(key)
-    if cached:
-        logger.debug("route cache hit for %s", key)
-        return cached
-
-    url = (
-        f"{settings.OSRM_BASE_URL}/route/v1/driving/"
-        f"{s_lng},{s_lat};{f_lng},{f_lat}"
-    )
-    _status, payload = get_json(
-        url,
-        params={"overview": "full", "geometries": "geojson", "steps": "true"},
-        headers={"User-Agent": settings.HTTP_USER_AGENT},
-        timeout=30,
-        service="Routing",
-    )
-
-    if not isinstance(payload, dict):
-        logger.warning("routing payload is not an object: %r", type(payload))
-        raise UpstreamError("Routing service returned a malformed response.")
-    if payload.get("code") != "Ok" or not payload.get("routes"):
-        raise RoutingError("No driving route found between the two locations.")
-
+def _parse_route(route):
+    """One OSRM route object -> (polyline, geojson, miles, seconds, steps)."""
     try:
-        route = payload["routes"][0]
         distance_miles = route["distance"] / METERS_PER_MILE
         duration_s = route["duration"]
         # GeoJSON coordinates are [lng, lat]; our geometry helpers use (lat, lng).
@@ -209,7 +183,60 @@ def get_route(start_latlng, finish_latlng):
     except Exception:  # directions are best-effort; never fail the plan
         logger.warning("could not parse route steps", exc_info=True)
         steps = []
+    return polyline, geojson, distance_miles, duration_s, steps
 
-    result = (polyline, geojson, distance_miles, duration_s, steps)
-    cache.set(key, result)
-    return result
+
+def get_routes(start_latlng, finish_latlng):
+    """Return a list of route options from ONE OSRM call.
+
+    Each option is (RoutePolyline, geojson, distance_miles,
+    duration_s, steps). OSRM is asked for up to three alternatives;
+    near-duplicates (same rounded distance and duration) are
+    dropped. Raises RoutingError if no driving route exists between
+    the points, UpstreamError if the routing service is unavailable
+    or malformed.
+    """
+    (s_lat, s_lng), (f_lat, f_lng) = start_latlng, finish_latlng
+    key = route_cache_key(start_latlng, finish_latlng)
+    cached = cache.get(key)
+    if cached:
+        logger.debug("route cache hit for %s", key)
+        return cached
+
+    url = (
+        f"{settings.OSRM_BASE_URL}/route/v1/driving/"
+        f"{s_lng},{s_lat};{f_lng},{f_lat}"
+    )
+    _status, payload = get_json(
+        url,
+        params={"overview": "full", "geometries": "geojson",
+                "steps": "true", "alternatives": 3},
+        headers={"User-Agent": settings.HTTP_USER_AGENT},
+        timeout=30,
+        service="Routing",
+    )
+
+    if not isinstance(payload, dict):
+        logger.warning("routing payload is not an object: %r", type(payload))
+        raise UpstreamError("Routing service returned a malformed response.")
+    if payload.get("code") != "Ok" or not payload.get("routes"):
+        raise RoutingError("No driving route found between the two locations.")
+
+    routes = []
+    seen = set()
+    for raw_route in payload["routes"][:3]:
+        parsed = _parse_route(raw_route)
+        marker = (round(parsed[2], 1), round(parsed[3] / 60))
+        if marker in seen:
+            continue
+        seen.add(marker)
+        routes.append(parsed)
+    if not routes:
+        raise RoutingError("No driving route found between the two locations.")
+    cache.set(key, routes)
+    return routes
+
+
+def get_route(start_latlng, finish_latlng):
+    """Return the first (fastest) route option; see get_routes."""
+    return get_routes(start_latlng, finish_latlng)[0]

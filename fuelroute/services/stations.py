@@ -25,8 +25,20 @@ def _cell_key(lat, lng):
 
 
 def _fingerprint():
-    qs = Station.objects.filter(latitude__isnull=False, longitude__isnull=False)
-    return (qs.count(), qs.order_by("-id").values_list("id", flat=True).first())
+    """Cheap catalogue fingerprint: any reload changes it.
+
+    Count + id aggregates alone can collide when a catalogue is
+    replaced by a different set of the same size; coordinate sums
+    make the fingerprint content-sensitive.
+    """
+    from django.db.models import Count, Max, Sum
+
+    agg = Station.objects.filter(
+        latitude__isnull=False, longitude__isnull=False).aggregate(
+        n=Count("id"), max_id=Max("id"), sum_id=Sum("id"),
+        sum_lat=Sum("latitude"), sum_lng=Sum("longitude"))
+    return (agg["n"], agg["max_id"], agg["sum_id"],
+            round(agg["sum_lat"] or 0.0, 6), round(agg["sum_lng"] or 0.0, 6))
 
 
 def _build_grid():
@@ -104,7 +116,8 @@ def stations_near_route(polyline, corridor_miles):
 
     candidates = []
     for st in nearby:
-        along, perp = polyline.project(st.latitude, st.longitude)
+        along, perp, proj_lat, proj_lng = polyline.project_full(
+            st.latitude, st.longitude)
         if perp <= corridor_miles:
             candidates.append(
                 Candidate(
@@ -118,6 +131,14 @@ def stations_near_route(polyline, corridor_miles):
                     latitude=st.latitude,
                     longitude=st.longitude,
                     coordinate_precision=st.geocode_precision,
+                    address=st.address or "",
+                    price_observations=st.price_observations or 1,
+                    price_min=float(st.price_min) if st.price_min is not None
+                    else float(st.price),
+                    price_max=float(st.price_max) if st.price_max is not None
+                    else float(st.price),
+                    route_latitude=proj_lat,
+                    route_longitude=proj_lng,
                 )
             )
     candidates.sort(key=lambda c: c.mile)

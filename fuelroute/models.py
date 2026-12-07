@@ -22,6 +22,14 @@ class Station(models.Model):
     city = models.CharField(max_length=128)
     state = models.CharField(max_length=8)
     price = models.DecimalField(max_digits=8, decimal_places=4)  # USD / gallon
+    # Price-observation provenance: the CSV has no timestamps, so the
+    # API discloses how many observations the mean came from and the
+    # observed range instead of pretending the price is exact.
+    price_observations = models.PositiveIntegerField(default=1)
+    price_min = models.DecimalField(
+        max_digits=8, decimal_places=4, null=True, blank=True)
+    price_max = models.DecimalField(
+        max_digits=8, decimal_places=4, null=True, blank=True)
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
     geocode_precision = models.CharField(
