@@ -13,7 +13,7 @@ Built for the Spotter Backend (Django) Engineer assessment.
 **API:** `POST https://route-fuel-api.onrender.com/api/route-fuel/` ·
 **Health:** <https://route-fuel-api.onrender.com/api/health/>
 
-![Demo](docs/demo.png)
+![Demo](docs/demo.jpg)
 
 ## Why not greedy?
 
@@ -275,5 +275,5 @@ fuelroute/
   tests/                optimizer / loader / API / upstream tests
 data/                   supplied CSV + geocoding artefacts
 samples/                saved API responses for five routes
-docs/demo.png           demo screenshot
+docs/demo.jpg           demo screenshot
 ```
