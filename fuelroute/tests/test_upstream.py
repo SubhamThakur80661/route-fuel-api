@@ -81,6 +81,49 @@ class RoutingUpstreamTests(TestCase):
             get_route((35.0, -100.0), (35.0, -84.5))
 
     @patch("fuelroute.services.upstream.requests.get")
+    def test_steps_parsed_into_instructions(self, mock_get):
+        payload = {
+            "code": "Ok",
+            "routes": [{
+                "distance": 1609344, "duration": 3600,
+                "geometry": {"type": "LineString",
+                             "coordinates": [[-100.0, 35.0], [-99.0, 35.0]]},
+                "legs": [{"steps": [
+                    {"maneuver": {"type": "depart", "modifier": "north",
+                                  "location": [-100.0, 35.0]},
+                     "name": "", "ref": "I 35 N", "distance": 160934},
+                    {"maneuver": {"type": "continue", "modifier": "straight",
+                                  "location": [-99.5, 35.0]},
+                     "name": "", "ref": "I 35 N", "distance": 160934},
+                    {"maneuver": {"type": "off ramp", "modifier": "slight right",
+                                  "location": [-99.2, 35.0]},
+                     "name": "", "ref": "", "exits": "12",
+                     "destinations": "Springfield", "distance": 3219},
+                    {"maneuver": {"type": "merge", "modifier": "slight left",
+                                  "location": [-99.1, 35.0]},
+                     "name": "", "ref": "I 55 N", "distance": 1448410},
+                    {"maneuver": {"type": "arrive", "modifier": "",
+                                  "location": [-99.0, 35.0]},
+                     "name": "", "distance": 0},
+                ]}],
+            }],
+        }
+        mock_get.return_value = fake_response(payload=payload)
+        _poly, _geo, dist, _dur, steps = get_route((35.0, -100.0), (35.0, -99.0))
+        # steps=true must be requested
+        params = mock_get.call_args.kwargs.get("params") or mock_get.call_args[1]["params"]
+        self.assertEqual(params["steps"], "true")
+        instructions = [st["instruction"] for st in steps]
+        self.assertEqual(instructions[0], "Head north on I-35 N")
+        # continue on same road merges into the depart step (100 + 100 mi)
+        self.assertEqual(steps[0]["distance_miles"], 200.0)
+        self.assertIn("Take exit 12 toward Springfield", instructions)
+        self.assertIn("Merge onto I-55 N", instructions)
+        self.assertEqual(instructions[-1], "Arrive at your destination")
+        self.assertEqual(steps[0]["latitude"], 35.0)
+        self.assertEqual(steps[0]["longitude"], -100.0)
+
+    @patch("fuelroute.services.upstream.requests.get")
     def test_persistent_503_becomes_upstream_error(self, mock_get):
         mock_get.return_value = fake_response(status=503)
         with self.assertRaises(UpstreamError):

@@ -13,13 +13,26 @@ from fuelroute.services.upstream import UpstreamError
 ROUTE_COORDS = [(35.0, -100.0 + i * 0.5) for i in range(32)]
 
 
+FAKE_STEPS = [
+    {"instruction": "Head east on I-40", "road_name": "I-40",
+     "distance_miles": 450.0, "maneuver_type": "depart",
+     "modifier": "east", "latitude": 35.0, "longitude": -100.0},
+    {"instruction": "Merge onto I-55 N", "road_name": "I-55 N",
+     "distance_miles": 449.9, "maneuver_type": "merge",
+     "modifier": "slight right", "latitude": 35.0, "longitude": -92.25},
+    {"instruction": "Arrive at your destination", "road_name": "",
+     "distance_miles": 0.0, "maneuver_type": "arrive",
+     "modifier": "", "latitude": 35.0, "longitude": -84.5},
+]
+
+
 def fake_route(start, finish):
     polyline = RoutePolyline(ROUTE_COORDS, total_miles=900.0)
     geojson = {
         "type": "LineString",
         "coordinates": [[lng, lat] for lat, lng in ROUTE_COORDS],
     }
-    return polyline, geojson, 900.0, 13 * 3600
+    return polyline, geojson, 900.0, 13 * 3600, FAKE_STEPS
 
 
 def fake_short_route(start, finish):
@@ -30,7 +43,7 @@ def fake_short_route(start, finish):
         "type": "LineString",
         "coordinates": [[lng, lat] for lat, lng in coords],
     }
-    return polyline, geojson, 300.0, 5 * 3600
+    return polyline, geojson, 300.0, 5 * 3600, FAKE_STEPS
 
 
 def fake_geocode(text):
@@ -86,6 +99,9 @@ class RouteFuelApiTests(TestCase):
         # ~450 mi on the starting tank (5 gal left), buy ~40 gal at $3.00.
         self.assertAlmostEqual(data["totals"]["fuel_cost_usd"], 120.0, delta=2.0)
         self.assertIn("geojson", data["route"])
+        self.assertEqual(len(data["route"]["steps"]), 3)
+        self.assertEqual(data["route"]["steps"][0]["instruction"],
+                         "Head east on I-40")
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
     @patch("fuelroute.services.planner.get_route", side_effect=fake_route)

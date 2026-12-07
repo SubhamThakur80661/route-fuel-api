@@ -2,3 +2,10 @@
 __pycache__/
 *.pyc
 db.sqlite3
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*
+.DS_Store

@@ -1,3 +1,5 @@
+import logging
+
 from django.shortcuts import render
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -10,6 +12,8 @@ from .services.optimizer import InfeasibleRoute
 from .services.planner import SameLocationError, plan_trip
 from .services.routing import RoutingError
 from .services.upstream import UpstreamError
+
+logger = logging.getLogger("fuelroute")
 
 
 @api_view(["GET"])
@@ -48,8 +52,12 @@ def route_fuel(request):
     except SameLocationError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     except UpstreamError as exc:
-        return Response({"error": str(exc)},
-                        status=status.HTTP_502_BAD_GATEWAY)
+        # Keep upstream detail in logs; clients get a generic message.
+        logger.warning("Upstream failure: %s", exc)
+        return Response(
+            {"error": "A routing or geocoding service is temporarily "
+                      "unavailable. Please retry shortly."},
+            status=status.HTTP_502_BAD_GATEWAY)
     except RoutingError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
     except InfeasibleRoute as exc:

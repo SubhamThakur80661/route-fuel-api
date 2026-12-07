@@ -121,7 +121,7 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
 
     route_calls = 0 if cache.get(
         route_cache_key((s_lat, s_lng), (f_lat, f_lng))) is not None else 1
-    polyline, geojson, distance_miles, duration_s = get_route(
+    polyline, geojson, distance_miles, duration_s, steps = get_route(
         (s_lat, s_lng), (f_lat, f_lng)
     )
     candidates = stations_near_route(polyline, corridor_miles)
@@ -152,6 +152,7 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
             "geojson": {"type": "Feature",
                         "properties": {"name": "driving route"},
                         "geometry": geojson},
+            "steps": steps,
         },
         "fuel_stops": stops_payload,
         "totals": {
