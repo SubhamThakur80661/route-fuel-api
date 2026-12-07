@@ -384,8 +384,8 @@ body.nav-mode .nav-bottom{display:block}
 <div class="layers-switcher" id="layers" aria-label="Map layers">
   <div class="layers-card" id="layers-card" title="Layers"><img id="layers-thumb" alt=""><span>Layers</span></div>
   <div class="layers-options">
-    <button class="layer-opt" type="button" data-layer="satellite"><span class="thumb"><img alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/4/6/3"></span><span class="lab">Satellite</span></button>
-    <button class="layer-opt active" type="button" data-layer="streets"><span class="thumb"><img alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/3"></span><span class="lab">Streets</span></button>
+    <button class="layer-opt active" type="button" data-layer="satellite"><span class="thumb"><img alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/4/6/3"></span><span class="lab">Satellite</span></button>
+    <button class="layer-opt" type="button" data-layer="streets"><span class="thumb"><img alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/3"></span><span class="lab">Streets</span></button>
     <button class="layer-opt" type="button" data-layer="dark"><span class="thumb"><img alt="" src="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/4/6/3"></span><span class="lab">Dark</span></button>
   </div>
 </div>
@@ -474,7 +474,7 @@ const BASE_LAYERS={
   satellite:{urls:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}","https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],thumb:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/4/6/3"},
   dark:{urls:["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}","https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}"],thumb:"https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/4/6/3"}
 };
-window.__baseLayer="streets";
+window.__baseLayer="satellite";
 window.__tileUrls=function(){return BASE_LAYERS[window.__baseLayer].urls.slice();};
 function setBaseLayer(name){
   if(!map||!BASE_LAYERS[name]) return;
@@ -487,7 +487,7 @@ function setBaseLayer(name){
 function initMap(){
   if(typeof L==="undefined"){ $("#timeline").innerHTML='<div class="empty">Map library failed to load. Check your connection and reload.</div>'; return; }
   map=L.map("map",{zoomControl:false,attributionControl:true,zoomSnap:.25,wheelPxPerZoomLevel:90,worldCopyJump:true}).setView([39.5,-98.35],4);
-  setBaseLayer("streets");
+  setBaseLayer("satellite");
   L.control.scale({position:"bottomright",imperial:true,metric:true}).addTo(map);
   map.on("click",()=>{$("#layers").classList.remove("open");});
   map.on("dragstart",()=>{if(gps.following){gps.following=false; updateGpsBtn();}});
