@@ -32,6 +32,24 @@ ALLOWED_HOSTS = [
 
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "fuelroute.exceptions.custom_exception_handler",
+    # Default-closed: any future endpoint requires authentication unless
+    # it explicitly opts into AllowAny (the two public views below do).
+    # There are no station write endpoints; the catalogue is loaded
+    # offline by the load_stations command only.
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    # Anonymous throttling: a generous global anon cap, plus a tighter
+    # scoped cap on the route-planning endpoint (it fans out to the
+    # public OSRM/Nominatim services). Health is exempt (see views).
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "120/min",
+        "route_plan": "30/min",
+        "geocode_suggest": "60/min",
+    },
 }
 
 LOGGING = {
@@ -108,7 +126,7 @@ HTTP_USER_AGENT = "route-fuel-api/1.0 (Spotter take-home assessment)"
 # Vehicle defaults from the assignment.
 DEFAULT_RANGE_MILES = 500.0   # max miles on a full tank
 DEFAULT_MPG = 10.0            # miles per gallon
-DEFAULT_CORRIDOR_MILES = 5.0  # max one-way detour from the route to a station
+DEFAULT_CORRIDOR_MILES = 5.0  # max one-way straight-line distance to a station
 
 # Bundled data files.
 DATA_DIR = BASE_DIR / "data"

@@ -82,6 +82,7 @@ body.nav-mode .panel{transform:translateX(-105%);opacity:0;pointer-events:none}
 .slider-row{margin-top:12px}
 .slider-head{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--ink-2)}
 .slider-head b{font-family:"Roboto Mono",monospace;font-size:12.5px;color:var(--ink);font-weight:600}
+.slider-sub{font-size:11px;color:var(--ink-3,#80868b);margin-top:1px}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:2px;background:#dadce0;outline:none;margin:10px 0 2px}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 1px 3px rgba(60,64,67,.4);cursor:pointer}
 input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--blue);border:2px solid #fff;box-shadow:0 1px 3px rgba(60,64,67,.4);cursor:pointer}
@@ -121,6 +122,21 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .fuel-card-head svg{width:17px;height:17px}
 .fuel-spend{font-size:28px;font-weight:500;color:var(--ink);margin-top:6px}
 .fuel-spend small{font-size:13px;color:var(--ink-2);font-weight:400}
+.cost-blocks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.cost-block{background:#fff;border:1px solid #f3e2ae;border-radius:8px;padding:10px 12px}
+.cost-block .k{font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
+.cost-block .v{font-size:22px;font-weight:500;color:var(--ink);margin-top:2px}
+.cost-block .s{font-size:12px;color:var(--ink-2);margin-top:1px}
+.price-fresh{font-size:11px;color:var(--ink-3);margin-top:5px}
+.example-badge{display:none;background:#e8f0fe;color:#174ea6;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;width:max-content;margin-bottom:8px}
+.example-badge.show{display:block}
+.suggest-list{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-lg);z-index:1200;overflow:hidden;display:none}
+.suggest-list.show{display:block}
+.suggest-item{padding:9px 12px 9px 40px;font-size:13.5px;color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggest-item.active,.suggest-item:hover{background:#f0f4f9}
+.chip .chip-text{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;text-align:left}
+.chip-sub{display:block;font-size:10.5px;color:var(--ink-3);font-weight:400}
+.arrival-strategy{font-size:12.5px;color:var(--ink-2);margin-top:2px}
 .fuel-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:12px}
 .fuel-stat .k{font-size:11px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}
 .fuel-stat .v{font-size:15px;font-weight:500;margin-top:2px}
@@ -311,8 +327,8 @@ body.nav-mode .nav-bottom{display:block}
       </div>
       <div class="fields-wrap">
         <div class="fields">
-          <div class="field"><span class="ficon"><span class="origin-dot"></span></span><input id="start" type="text" value="Dallas, TX" placeholder="Choose starting point" autocomplete="off" aria-label="Starting point"></div>
-          <div class="field"><span class="ficon"><svg class="dest-pin" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s7-6.1 7-12A7 7 0 1 0 5 10c0 5.9 7 12 7 12zm0-9.5A2.5 2.5 0 1 1 12 7.5a2.5 2.5 0 0 1 0 5z"/></svg></span><input id="finish" type="text" value="Chicago, IL" placeholder="Choose destination" autocomplete="off" aria-label="Destination"></div>
+          <div class="field"><span class="ficon"><span class="origin-dot"></span></span><input id="start" type="text" value="Dallas, TX" placeholder="Choose starting point" autocomplete="off" aria-label="Starting point"><div class="suggest-list" id="start-suggest" role="listbox" aria-label="Starting point suggestions"></div></div>
+          <div class="field"><span class="ficon"><svg class="dest-pin" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s7-6.1 7-12A7 7 0 1 0 5 10c0 5.9 7 12 7 12zm0-9.5A2.5 2.5 0 1 1 12 7.5a2.5 2.5 0 0 1 0 5z"/></svg></span><input id="finish" type="text" value="Chicago, IL" placeholder="Choose destination" autocomplete="off" aria-label="Destination"><div class="suggest-list" id="finish-suggest" role="listbox" aria-label="Destination suggestions"></div></div>
         </div>
         <button class="swap-btn" id="swap" type="button" title="Swap start and destination" aria-label="Swap start and destination"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4v13M7 4L4 7M7 4l3 3M17 20V7M17 20l3-3M17 20l-3-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
@@ -326,7 +342,9 @@ body.nav-mode .nav-bottom{display:block}
       <div class="vehicle-body" id="vehicle-body">
         <div class="slider-row"><div class="slider-head"><label for="range">Tank range</label><b><span id="range-val">500</span> mi</b></div><input type="range" id="range" min="50" max="1500" step="10" value="500"></div>
         <div class="slider-row"><div class="slider-head"><label for="mpg">Fuel economy</label><b><span id="mpg-val">10</span> mpg</b></div><input type="range" id="mpg" min="3" max="40" step="0.5" value="10"></div>
-        <div class="slider-row"><div class="slider-head"><label for="corridor">Max detour to a station</label><b><span id="corridor-val">5</span> mi</b></div><input type="range" id="corridor" min="1" max="25" step="0.5" value="5"></div>
+        <div class="slider-row"><div class="slider-head"><label for="corridor">Max detour to a station</label><b><span id="corridor-val">5</span> mi</b></div><div class="slider-sub">straight-line estimate · detour fuel included in plan</div><input type="range" id="corridor" min="1" max="25" step="0.5" value="5"></div>
+        <div class="slider-row"><div class="slider-head"><label for="initial-fuel">Starting fuel</label><b><span id="initial-fuel-val">100</span>%</b></div><input type="range" id="initial-fuel" min="0" max="100" step="5" value="100"></div>
+        <div class="slider-row"><div class="slider-head"><label for="reserve">Arrival reserve</label><b><span id="reserve-val">0</span> gal</b></div><input type="range" id="reserve" min="0" max="20" step="0.5" value="0"></div>
         <div class="tank-line">Tank = <b id="tank-gal">50.0 gal</b> (range ÷ mpg)</div>
       </div>
       <div class="plan-actions">
@@ -338,26 +356,30 @@ body.nav-mode .nav-bottom{display:block}
     <div class="recent" aria-label="Recent searches">
       <div class="recent-label">Recent</div>
       <div class="chips">
-        <button class="chip preset" type="button" data-start="Dallas, TX" data-finish="Chicago, IL"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Dallas → Chicago</button>
-        <button class="chip preset" type="button" data-start="Seattle, WA" data-finish="Denver, CO"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Seattle → Denver</button>
-        <button class="chip preset" type="button" data-start="Los Angeles, CA" data-finish="Phoenix, AZ"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Los Angeles → Phoenix</button>
-        <button class="chip preset" type="button" data-start="New York, NY" data-finish="Boston, MA"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>New York → Boston</button>
+        <button class="chip preset" type="button" data-start="Dallas, TX" data-finish="Chicago, IL"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Dallas → Chicago<span class="chip-sub">967 mi · medium-long</span></span></button>
+        <button class="chip preset" type="button" data-start="Seattle, WA" data-finish="Denver, CO"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Seattle → Denver<span class="chip-sub">1,303 mi · mountain route</span></span></button>
+        <button class="chip preset" type="button" data-start="Los Angeles, CA" data-finish="Phoenix, AZ"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Los Angeles → Phoenix<span class="chip-sub">373 mi · short</span></span></button>
+        <button class="chip preset" type="button" data-start="New York, NY" data-finish="Boston, MA"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">New York → Boston<span class="chip-sub">214 mi · short</span></span></button>
       </div>
     </div>
 
     <div class="alert" id="alert" role="alert"></div>
 
     <section class="summary" id="summary" aria-label="Route summary">
+      <div class="example-badge" id="example-badge">Example route — plan your own above</div>
       <div class="route-card">
         <div class="route-main"><span class="route-time" id="route-time">—</span><span class="route-dist" id="route-dist">—</span></div>
         <div class="route-via" id="route-via">via fastest route</div>
         <div class="route-proof" id="route-proof"></div>
+        <div class="price-fresh">Prices: supplied OPIS dataset · observation date not provided · not live prices</div>
       </div>
       <div class="fuel-card">
         <div class="fuel-card-head"><svg viewBox="0 0 24 24" fill="none"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9l3 3v5a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L19 6M7 7h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Cheapest fuel plan</div>
-        <div class="fuel-spend"><span id="fuel-spend">$0.00</span> <small>en-route spend</small></div>
+        <div class="cost-blocks">
+          <div class="cost-block"><div class="k">Trip fuel cost</div><div class="v" id="trip-cost">—</div><div class="s" id="trip-per-mile">—</div><div class="s">value of all fuel burned</div></div>
+          <div class="cost-block"><div class="k">En-route spend</div><div class="v" id="fuel-spend">$0.00</div><div class="s" id="spend-sub">cash spent at stops</div></div>
+        </div>
         <div class="fuel-grid">
-          <div class="fuel-stat"><div class="k">Trip fuel cost</div><div class="v" id="trip-cost">—</div><div class="s" id="trip-per-mile">—</div></div>
           <div class="fuel-stat"><div class="k">Fuel stops</div><div class="v" id="stop-count">—</div><div class="s" id="fuel-bought">—</div></div>
           <div class="fuel-stat"><div class="k">Fuel burned</div><div class="v" id="fuel-burned">—</div><div class="s" id="fuel-left">—</div></div>
           <div class="fuel-stat"><div class="k">Optimiser</div><div class="v">Exact DP</div><div class="s">detour-aware</div></div>
@@ -424,9 +446,12 @@ body.nav-mode .nav-bottom{display:block}
   <div class="arrival-grid">
     <div><div class="k">Trip fuel cost</div><div class="v" id="arr-trip">—</div></div>
     <div><div class="k">En-route spend</div><div class="v" id="arr-spend">—</div></div>
+    <div><div class="k">Total miles</div><div class="v" id="arr-miles">—</div></div>
+    <div><div class="k">Fuel purchased</div><div class="v" id="arr-bought">—</div></div>
     <div><div class="k">Fuel stops</div><div class="v" id="arr-stops">—</div></div>
-    <div><div class="k">Fuel left</div><div class="v" id="arr-left">—</div></div>
+    <div><div class="k">Tank remaining</div><div class="v" id="arr-left">—</div></div>
   </div>
+  <div class="arrival-strategy">Exact DP optimiser · cheapest plan</div>
   <button class="btn btn-primary" id="arrival-done" type="button">Done</button>
 </div>
 
@@ -440,6 +465,9 @@ const MI_M = 1609.344;
 let map = null, current = null, geom = null, steps = [], activeStop = -1, filterMode = "all", detailsOpen = true;
 let baseLayers = [], casingLine = null, coreLine = null, travelledLine = null, remainingLine = null, startMarker = null, finishMarker = null, puckMarker = null;
 let stopMarkers = new Map(), routeAnim = 0, inFlight = false;
+let userPlanned = false;
+const selectedCoords = {start:null, finish:null};
+const suggestState = {start:{items:[],active:-1,timer:0}, finish:{items:[],active:-1,timer:0}};
 const nav = {active:false, playing:false, speed:60, progress:0, lastTs:0, raf:0, refuel:null, completed:new Set(), arrived:false, cam:null, lastCam:0, gpsMode:false, lastProj:0};
 const gps = {watchId:null, active:false, state:"idle", following:false, pos:null, acc:null, heading:null, marker:null, circle:null, originSelected:false, toastTimer:0, errShown:false};
 
@@ -543,7 +571,8 @@ function endpointMarkers(data){
 }
 function fuelPumpSvg(){return '<svg viewBox="0 0 24 24" fill="none"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9l3 3v5a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L19 6M7 7h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
 function stopPopup(s,i){
-  return '<div class="pp-title">Fuel stop '+(i+1)+' — '+esc(titleCase(s.name))+'</div><div class="pp-meta">'+esc(titleCase(s.city))+', '+esc(s.state)+' · mile '+fmt1(s.mile_marker)+' · '+fmt1(s.detour_miles_round_trip)+' mi detour</div><div class="pp-price">'+fmtMoney(s.price_per_gallon)+'/gal</div><div class="pp-meta">Buy '+fmt1(s.gallons_bought)+' gal · '+fmtMoney(s.cost_usd)+' · arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal</div>';
+  const approx=s.coordinate_precision==="city_centroid"?' · approx. location (city centre)':'';
+  return '<div class="pp-title">Fuel stop '+(i+1)+' — '+esc(titleCase(s.name))+'</div><div class="pp-meta">'+esc(titleCase(s.city))+', '+esc(s.state)+' · mile '+fmt1(s.mile_marker)+' · '+fmt1(s.detour_miles_round_trip)+' mi detour'+approx+'</div><div class="pp-price">'+fmtMoney(s.price_per_gallon)+'/gal</div><div class="pp-meta">Buy '+fmt1(s.gallons_bought)+' gal · '+fmtMoney(s.cost_usd)+' · arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal</div>';
 }
 function addStopMarkers(data){
   data.fuel_stops.forEach((s,i)=>{
@@ -582,12 +611,14 @@ function fillupBaseline(data){
 function renderSummary(data){
   const t=data.totals,r=data.route,m=data.meta||{};
   $("#summary").classList.add("show");
+  $("#example-badge").classList.toggle("show",!userPlanned);
   $("#route-time").textContent=fmtDuration(r.duration_hours);
   $("#route-dist").textContent=fmtInt(r.distance_miles)+" mi";
   $("#route-via").textContent=viaRoads(data)+" · "+t.stops+" fuel stop"+(t.stops===1?"":"s");
   const calls=m.external_calls||{};
   $("#route-proof").textContent=fmtInt(m.candidate_stations_considered||0)+" stations considered · "+(Number(calls.routes||0)===1?"1 routing call":Number(calls.routes||0)+" routing calls")+" · "+(String(m.cache||"").toLowerCase()==="hit"?"cached":"planned in "+fmtInt(m.response_time_ms||0)+" ms");
   $("#fuel-spend").textContent=fmtMoney(t.fuel_cost_usd);
+  $("#spend-sub").textContent="cash spent at stops · "+fmtInt(t.stops)+" stop"+(t.stops===1?"":"s");
   $("#trip-cost").textContent=fmtMoney(t.consumption_cost_usd);
   $("#trip-per-mile").textContent="$"+Number(t.cost_per_mile_usd||0).toFixed(2)+" per mile";
   $("#stop-count").textContent=fmtInt(t.stops);
@@ -620,7 +651,7 @@ function renderTimeline(data){
   events.sort((a,b)=>a.pos-b.pos||a.order-b.order);
   events.forEach(ev=>{
     if(ev.type==="origin"){
-      wrap.appendChild(rowEl("origin","",esc(data.start.query),"Depart with a full tank · "+fmt1(tank)+" gal","0 mi",()=>map&&map.flyTo([data.start.latitude,data.start.longitude],13,{duration:.7})));
+      wrap.appendChild(rowEl("origin","",esc(data.start.query),"Depart with "+fmt1(data.parameters.initial_fuel_gallons!=null?data.parameters.initial_fuel_gallons:tank)+" gal"+(data.parameters.initial_fuel_fraction!=null&&data.parameters.initial_fuel_fraction<1?" ("+Math.round(data.parameters.initial_fuel_fraction*100)+"% tank)":" (full tank)"),"0 mi",()=>map&&map.flyTo([data.start.latitude,data.start.longitude],13,{duration:.7})));
     }else if(ev.type==="dest"){
       wrap.appendChild(rowEl("dest",svgIcon('<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z" fill="currentColor"/>',true),esc(data.finish.query),"Arrive with "+fmt1(data.totals.fuel_remaining_on_arrival_gallons)+" gal left",fmtInt(geom.distanceMiles)+" mi",()=>map&&map.flyTo([data.finish.latitude,data.finish.longitude],13,{duration:.7})));
     }else if(ev.type==="step"){
@@ -634,7 +665,7 @@ function renderTimeline(data){
       const row=rowEl("fuel",fuelPumpSvg(),"Fuel stop — "+esc(titleCase(s.name)),esc(titleCase(s.city))+", "+esc(s.state)+" · buy "+fmt1(s.gallons_bought)+" gal · "+fmtMoney(s.cost_usd)+" · $"+Number(s.price_per_gallon).toFixed(2)+"/gal",fmtInt(s.mile_marker)+" mi",()=>selectStop(i,true));
       row.dataset.stopIndex=i;
       const body=row.querySelector(".t-body");
-      const gauge=document.createElement("div"); gauge.innerHTML='<div class="gauge"><span class="arr" style="width:'+arrPct+'%"></span><span class="buy" style="width:'+buyPct+'%"></span></div><div class="gauge-label">Arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal → depart '+fmt1(depart)+' gal · '+fmt1(s.detour_miles_round_trip)+' mi detour</div>';
+      const gauge=document.createElement("div"); gauge.innerHTML='<div class="gauge"><span class="arr" style="width:'+arrPct+'%"></span><span class="buy" style="width:'+buyPct+'%"></span></div><div class="gauge-label">Arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal → depart '+fmt1(depart)+' gal · '+fmt1(s.detour_miles_round_trip)+' mi detour'+(s.coordinate_precision==="city_centroid"?' · approx. location':'')+'</div>';
       body.appendChild(gauge); wrap.appendChild(row);
     }
   });
@@ -707,14 +738,18 @@ function handleError(status,data){
     ]);
   }
 }
-async function plan(){
+async function plan(isAuto){
   if(inFlight) return;
-  const start=(gps.originSelected&&gps.pos)?gpsCoordsString():$("#start").value.trim(), finish=$("#finish").value.trim();
+  if(!isAuto) userPlanned=true;
+  hideSuggest("start"); hideSuggest("finish");
+  const startText=$("#start").value.trim(), finishText=$("#finish").value.trim();
+  const start=(gps.originSelected&&gps.pos)?gpsCoordsString():(selectedCoords.start&&selectedCoords.start.label===startText?selectedCoords.start.lat+","+selectedCoords.start.lng:startText);
+  const finish=(selectedCoords.finish&&selectedCoords.finish.label===finishText)?selectedCoords.finish.lat+","+selectedCoords.finish.lng:finishText;
   hideAlert(); showFieldError("");
   if(!start||!finish){showFieldError("Enter both a starting point and a destination."); return;}
   if(nav.active) exitNav(false);
   inFlight=true; setLoading(true);
-  const body={start:start,finish:finish,range_miles:parseFloat($("#range").value),mpg:parseFloat($("#mpg").value),corridor_miles:parseFloat($("#corridor").value)};
+  const body={start:start,finish:finish,range_miles:parseFloat($("#range").value),mpg:parseFloat($("#mpg").value),corridor_miles:parseFloat($("#corridor").value),initial_fuel_fraction:parseFloat($("#initial-fuel").value)/100,arrival_reserve_gallons:parseFloat($("#reserve").value)};
   let resp=null,data=null;
   try{resp=await fetch("/api/route-fuel/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); try{data=await resp.json();}catch(e){data=null;}}
   catch(e){inFlight=false; handleError(0,{error:"Could not reach the API. Check your connection and try again."}); return;}
@@ -733,10 +768,15 @@ function paintSlider(el){
 }
 function updateVehicle(){
   const range=parseFloat($("#range").value), mpg=parseFloat($("#mpg").value), corr=parseFloat($("#corridor").value);
+  const initPct=parseFloat($("#initial-fuel").value), reserve=parseFloat($("#reserve").value);
   $("#range-val").textContent=fmtInt(range); $("#mpg-val").textContent=(Math.round(mpg*10)/10).toString(); $("#corridor-val").textContent=(Math.round(corr*10)/10).toString();
+  $("#initial-fuel-val").textContent=fmtInt(initPct); $("#reserve-val").textContent=(Math.round(reserve*10)/10).toString();
   $("#tank-gal").textContent=fmt1(range/mpg)+" gal";
-  $("#vehicle-summary").textContent=fmtInt(range)+" mi range · "+(Math.round(mpg*10)/10)+" mpg · "+(Math.round(corr*10)/10)+" mi detour";
-  ["range","mpg","corridor"].forEach(id=>paintSlider($("#"+id)));
+  let summary=fmtInt(range)+" mi range · "+(Math.round(mpg*10)/10)+" mpg · "+(Math.round(corr*10)/10)+" mi detour";
+  if(initPct<100) summary+=" · "+fmtInt(initPct)+"% start";
+  if(reserve>0) summary+=" · "+(Math.round(reserve*10)/10)+" gal reserve";
+  $("#vehicle-summary").textContent=summary;
+  ["range","mpg","corridor","initial-fuel","reserve"].forEach(id=>paintSlider($("#"+id)));
 }
 function setSlider(id,val){const el=$("#"+id); el.value=val; updateVehicle();}
 /* ---------------- live GPS ---------------- */
@@ -846,7 +886,7 @@ function fuelAt(progress){
     const s=stops[nav.refuel.index]; const p=clamp((performance.now()-nav.refuel.started)/(nav.refuel.until-nav.refuel.started),0,1);
     return Number(s.fuel_on_arrival_gallons||0)+(stopDeparture(s)-Number(s.fuel_on_arrival_gallons||0))*p;
   }
-  let prevMile=0, prevFuel=tank;
+  let prevMile=0, prevFuel=Number(current.parameters.initial_fuel_gallons!=null?current.parameters.initial_fuel_gallons:tank);
   for(const s of stops){
     const mile=Number(s.mile_marker||0);
     if(progress<mile){const f=mile===prevMile?1:(progress-prevMile)/(mile-prevMile); return prevFuel+(Number(s.fuel_on_arrival_gallons||0)-prevFuel)*clamp(f,0,1);}
@@ -995,25 +1035,97 @@ function arrive(){
   $("#arrival-text").textContent="You reached "+current.finish.query+" after "+fmtDuration(current.route.duration_hours)+" and "+fmtInt(current.route.distance_miles)+" mi.";
   $("#arr-trip").textContent=fmtMoney(t.consumption_cost_usd);
   $("#arr-spend").textContent=fmtMoney(t.fuel_cost_usd);
+  $("#arr-miles").textContent=fmtInt(t.miles_driven_incl_detours)+" mi";
+  $("#arr-bought").textContent=fmt1(t.gallons_purchased)+" gal";
   $("#arr-stops").textContent=fmtInt(t.stops);
-  $("#arr-left").textContent=fmt1(t.fuel_remaining_on_arrival_gallons)+" gal";
+  const tankGal=Number(current.parameters.tank_gallons||50);
+  $("#arr-left").textContent=fmt1(t.fuel_remaining_on_arrival_gallons)+" gal · "+Math.round(clamp(Number(t.fuel_remaining_on_arrival_gallons||0)/tankGal*100,0,100))+"%";
   $("#arrival-card").classList.add("show");
 }
+/* ---------------- place autocomplete ---------------- */
+function hideSuggest(key){
+  const list=$("#"+key+"-suggest"); if(list) list.classList.remove("show");
+  suggestState[key].active=-1;
+}
+function renderSuggest(key){
+  const st=suggestState[key], list=$("#"+key+"-suggest");
+  if(!st.items.length){hideSuggest(key); return;}
+  list.innerHTML="";
+  st.items.forEach((item,i)=>{
+    const el=document.createElement("div");
+    el.className="suggest-item"+(i===st.active?" active":"");
+    el.setAttribute("role","option");
+    el.textContent=item.label;
+    el.addEventListener("mousedown",e=>{e.preventDefault(); selectSuggest(key,i);});
+    list.appendChild(el);
+  });
+  list.classList.add("show");
+}
+function selectSuggest(key,i){
+  const st=suggestState[key], item=st.items[i]; if(!item) return;
+  $("#"+key).value=item.label;
+  selectedCoords[key]={label:item.label,lat:item.lat,lng:item.lng};
+  if(key==="start") clearGpsOriginSelection(false);
+  hideSuggest(key);
+  showFieldError("");
+}
+async function fetchSuggest(key){
+  const q=$("#"+key).value.trim();
+  if(q.length<3){hideSuggest(key); return;}
+  try{
+    const r=await fetch("/api/geocode-suggest/?q="+encodeURIComponent(q));
+    if(!r.ok){hideSuggest(key); return;}
+    const data=await r.json();
+    if($("#"+key).value.trim()!==q) return; // stale response
+    suggestState[key].items=Array.isArray(data)?data:[];
+    suggestState[key].active=-1;
+    renderSuggest(key);
+  }catch(e){hideSuggest(key);}
+}
+function onSuggestInput(key){
+  const st=suggestState[key];
+  if(selectedCoords[key]&&selectedCoords[key].label!==$("#"+key).value) selectedCoords[key]=null;
+  clearTimeout(st.timer);
+  st.timer=setTimeout(()=>fetchSuggest(key),300);
+}
+function onSuggestKeydown(key,e){
+  const st=suggestState[key], list=$("#"+key+"-suggest");
+  const open=list.classList.contains("show")&&st.items.length>0;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    if(!open) return false;
+    e.preventDefault();
+    st.active=e.key==="ArrowDown"?Math.min(st.active+1,st.items.length-1):Math.max(st.active-1,0);
+    renderSuggest(key);
+    return true;
+  }
+  if(e.key==="Enter"&&open&&st.active>=0){
+    e.preventDefault();
+    selectSuggest(key,st.active);
+    return true;
+  }
+  if(e.key==="Escape"&&open){hideSuggest(key); return true;}
+  return false;
+}
+
 /* ---------------- events ---------------- */
 function bindEvents(){
-  $("#plan").addEventListener("click",plan);
-  $("#clear").addEventListener("click",()=>{clearGpsOriginSelection(false); $("#start").value=""; $("#finish").value=""; showFieldError(""); hideAlert(); $("#start").focus();});
-  $("#swap").addEventListener("click",()=>{clearGpsOriginSelection(true); const a=$("#start").value; $("#start").value=$("#finish").value; $("#finish").value=a;});
-  ["start","finish"].forEach(id=>{$("#"+id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); plan();}}); $("#"+id).addEventListener("input",()=>{showFieldError(""); if(id==="start"&&$("#start").value!=="Your location") clearGpsOriginSelection(false);});});
+  $("#plan").addEventListener("click",()=>plan());
+  $("#clear").addEventListener("click",()=>{clearGpsOriginSelection(false); selectedCoords.start=null; selectedCoords.finish=null; hideSuggest("start"); hideSuggest("finish"); $("#start").value=""; $("#finish").value=""; showFieldError(""); hideAlert(); $("#start").focus();});
+  $("#swap").addEventListener("click",()=>{clearGpsOriginSelection(true); const a=$("#start").value; $("#start").value=$("#finish").value; $("#finish").value=a; const sc=selectedCoords.start; selectedCoords.start=selectedCoords.finish; selectedCoords.finish=sc;});
+  ["start","finish"].forEach(id=>{
+    $("#"+id).addEventListener("keydown",e=>{if(onSuggestKeydown(id,e)) return; if(e.key==="Enter"){e.preventDefault(); plan();}});
+    $("#"+id).addEventListener("input",()=>{showFieldError(""); if(id==="start"&&$("#start").value!=="Your location") clearGpsOriginSelection(false); onSuggestInput(id);});
+    $("#"+id).addEventListener("blur",()=>setTimeout(()=>hideSuggest(id),150));
+  });
   $("#my-location").addEventListener("click",toggleMyLocation);
   $("#your-location").addEventListener("click",()=>{
     if(!gps.pos) return;
     gps.originSelected=true; $("#start").value="Your location"; updateYourLocationRow(); showFieldError("");
     if($("#finish").value.trim()) plan();
   });
-  $$(".preset").forEach(b=>b.addEventListener("click",()=>{clearGpsOriginSelection(false); $("#start").value=b.dataset.start; $("#finish").value=b.dataset.finish; plan();}));
+  $$(".preset").forEach(b=>b.addEventListener("click",()=>{clearGpsOriginSelection(false); selectedCoords.start=null; selectedCoords.finish=null; $("#start").value=b.dataset.start; $("#finish").value=b.dataset.finish; plan();}));
   $("#vehicle-toggle").addEventListener("click",()=>{const body=$("#vehicle-body"), open=body.classList.toggle("open"); $("#vehicle-toggle").classList.toggle("open",open); $("#vehicle-toggle").setAttribute("aria-expanded",open?"true":"false");});
-  ["range","mpg","corridor"].forEach(id=>{$("#"+id).addEventListener("input",updateVehicle);});
+  ["range","mpg","corridor","initial-fuel","reserve"].forEach(id=>{$("#"+id).addEventListener("input",updateVehicle);});
   $("#details-toggle").addEventListener("click",()=>{detailsOpen=!detailsOpen; $("#details").classList.toggle("hidden",!detailsOpen); $("#details-toggle").setAttribute("aria-expanded",detailsOpen?"true":"false");});
   $("#filter-all").addEventListener("click",()=>{filterMode="all"; applyFilter();});
   $("#filter-fuel").addEventListener("click",()=>{filterMode="fuel"; applyFilter();});
@@ -1030,12 +1142,12 @@ function bindEvents(){
   window.addEventListener("resize",()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});
 }
 window.__rf={
-  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0,gpsActive:gps.active,gpsState:gps.state,gpsFollowing:gps.following,gpsPos:gps.pos,gpsOrigin:gps.originSelected,navGpsMode:nav.gpsMode};},
+  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0,gpsActive:gps.active,gpsState:gps.state,gpsFollowing:gps.following,gpsPos:gps.pos,gpsOrigin:gps.originSelected,navGpsMode:nav.gpsMode,userPlanned:userPlanned,suggestStart:suggestState.start.items.length,suggestFinish:suggestState.finish.items.length,selectedStart:selectedCoords.start,selectedFinish:selectedCoords.finish};},
   projectOnRoute:projectOnRoute,toggleMyLocation:toggleMyLocation,pointAtMiles:function(mi){return pointAtMiles(mi).latlng;},
   seekNav:function(mi){if(!nav.active||!geom)return; nav.progress=clamp(Number(mi||0),0,geom.distanceMiles); nav.completed=new Set(current.fuel_stops.map((s,i)=>i).filter(i=>Number(current.fuel_stops[i].mile_marker||0)<nav.progress)); nav.refuel=null; nav.arrived=false; updateNavLines(); updateCamera(performance.now(),true); updateNavUI(performance.now());},
   startNav:startNav,exitNav:exitNav,plan:plan,setBaseLayer:setBaseLayer
 };
-initMap(); bindEvents(); updateVehicle(); updateGpsBtn(); checkHealth(); plan();
+initMap(); bindEvents(); updateVehicle(); updateGpsBtn(); checkHealth(); plan(true);
 </script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 """Minimum-cost fuel-stop planning via dynamic programming.
 
 Problem: drive a route of ``total_miles``. The tank holds ``range_miles``
-worth of fuel (``range_miles / mpg`` gallons) and starts **full**. Candidate
+worth of fuel (``range_miles / mpg`` gallons). The vehicle starts with
+``initial_fuel_gallons`` on board (a full tank by default) and must arrive
+with at least ``arrival_reserve_gallons`` still in the tank. Candidate
 stations sit at known route mile markers, each with a price per gallon and a
 round-trip detour (driving off-route to the station and back burns fuel).
 Choose stops and purchase amounts minimising total money spent, never
@@ -51,14 +53,16 @@ FUEL_STEP_GALLONS = 0.1
 class InfeasibleRoute(Exception):
     """Raised when no station is reachable within one tank on some segment."""
 
-    def __init__(self, from_mile, to_mile, range_miles):
+    def __init__(self, from_mile, to_mile, range_miles, message=None):
         self.from_mile = from_mile
         self.to_mile = to_mile
         self.range_miles = range_miles
         super().__init__(
-            f"No fuel station reachable between mile {from_mile:.0f} and mile "
-            f"{to_mile:.0f}: gap of {to_mile - from_mile:.0f} miles exceeds "
-            f"the {range_miles:.0f}-mile tank range."
+            message or (
+                f"No fuel station reachable between mile {from_mile:.0f} and mile "
+                f"{to_mile:.0f}: gap of {to_mile - from_mile:.0f} miles exceeds "
+                f"the {range_miles:.0f}-mile tank range."
+            )
         )
 
 
@@ -75,6 +79,7 @@ class Candidate:
     detour_miles: float = 0.0   # round-trip detour off the route
     latitude: float = 0.0
     longitude: float = 0.0
+    coordinate_precision: str = ""  # geocode tier: "nominatim" | "city"
 
 
 @dataclass
@@ -95,11 +100,20 @@ class FuelPlan:
     arrival_fuel_gallons: float = 0.0
 
 
-def _uncovered_segment(miles, detours, total_miles, range_miles):
-    """Widest gap no chain of stops can bridge (for the error message)."""
+def _uncovered_segment(miles, detours, total_miles, range_miles,
+                       initial_fuel_gallons=None, reserve_gallons=0.0,
+                       mpg=10.0):
+    """Widest gap no chain of stops can bridge (for the error message).
+
+    Reachability honours the starting fuel (the first leg can only burn
+    what is on board at mile 0) and the arrival reserve (the final leg
+    must leave ``reserve_gallons`` in the tank).
+    """
     nodes_mile = [0.0] + miles + [total_miles]
     nodes_det = [0.0] + detours + [0.0]
     dest = len(nodes_mile) - 1
+    if initial_fuel_gallons is None:
+        initial_fuel_gallons = range_miles / mpg
 
     def leg(i, j):
         return (nodes_mile[j] - nodes_mile[i]) + nodes_det[i] / 2 + nodes_det[j] / 2
@@ -109,23 +123,40 @@ def _uncovered_segment(miles, detours, total_miles, range_miles):
     for i in range(dest + 1):
         if not reachable[i]:
             continue
+        # From the start only the initial fuel is available; after any
+        # stop the tank can be refilled to full.
+        max_leg = initial_fuel_gallons * mpg if i == 0 else range_miles
         # leg(i, j) is not monotonic in j (detours vary), so scan every
         # later node instead of breaking at the first unreachable one.
         for j in range(i + 1, dest + 1):
-            if leg(i, j) <= range_miles + 1e-9:
+            limit = max_leg
+            if j == dest:
+                limit -= reserve_gallons * mpg
+            if leg(i, j) <= limit + 1e-9:
                 reachable[j] = True
     last = max(i for i in range(dest + 1) if reachable[i])
     return nodes_mile[last], nodes_mile[last + 1]
 
 
-def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
+def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0,
+                    initial_fuel_gallons=None, arrival_reserve_gallons=0.0):
     """Return the minimum-cost FuelPlan (exact up to the 0.1-gal grid).
 
     ``candidates`` is an iterable of Candidate (any order). The vehicle
-    starts with a full tank at mile 0 and must reach ``total_miles``.
-    Raises InfeasibleRoute if some segment has no reachable station.
+    starts at mile 0 with ``initial_fuel_gallons`` on board (default: a
+    full tank) and must reach ``total_miles`` with at least
+    ``arrival_reserve_gallons`` left. With zero starting fuel the trip
+    is feasible only if a station sits at mile ~0 with no detour fuel
+    needed to reach its pumps. Raises InfeasibleRoute if some segment
+    has no reachable station.
     """
     tank = range_miles / mpg
+    if initial_fuel_gallons is None:
+        initial_fuel_gallons = tank
+    if not 0.0 <= initial_fuel_gallons <= tank + 1e-9:
+        raise ValueError("initial_fuel_gallons must be within [0, tank]")
+    if not 0.0 <= arrival_reserve_gallons <= tank + 1e-9:
+        raise ValueError("arrival_reserve_gallons must be within [0, tank]")
     # Grid integrity: scale the step for large tanks so the grid stays
     # ~500 steps, and floor the step count so the grid never exceeds the
     # tank (round() could put the top grid point above tank capacity).
@@ -156,7 +187,11 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
     # from node i involved buying fuel there (explicit stop flag).
     depart_bought = [np.zeros(n_steps + 1, dtype=bool) for _ in range(dest + 1)]
 
-    A[0][n_steps] = 0.0  # start with a full tank
+    # Start state: initial fuel floored to the grid (never overstates
+    # the fuel on board, matching the conservative arrival flooring).
+    start_idx = int(math.floor(initial_fuel_gallons / step + 1e-9))
+    start_idx = min(start_idx, n_steps)
+    A[0][start_idx] = 0.0
 
     for i in range(dest):
         arrival = A[i]
@@ -228,13 +263,20 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
                 pred[j][idx] = i
                 pred_g[j][idx] = idx + shift
 
-    if np.all(np.isinf(A[dest])):
-        seg = _uncovered_segment(miles, [c.detour_miles for c in cands],
-                                  total_miles, range_miles)
+    # Destination acceptance: grid arrival fuel must meet the reserve.
+    # Grid arrivals are floored (conservative), so meeting the reserve
+    # on the grid guarantees it in the continuous re-simulation.
+    min_arr_idx = int(math.ceil(arrival_reserve_gallons / step - 1e-9))
+    min_arr_idx = min(min_arr_idx, n_steps)
+    if np.all(np.isinf(A[dest][min_arr_idx:])):
+        seg = _uncovered_segment(
+            miles, [c.detour_miles for c in cands], total_miles,
+            range_miles, initial_fuel_gallons=initial_fuel_gallons,
+            reserve_gallons=arrival_reserve_gallons, mpg=mpg)
         raise InfeasibleRoute(seg[0], seg[1], range_miles)
 
     # --- Backtrack: recover the chosen stop sequence -----------------------
-    f_idx = int(np.argmin(A[dest]))
+    f_idx = min_arr_idx + int(np.argmin(A[dest][min_arr_idx:]))
     dest_arr_idx = f_idx
     node = dest
     chosen_rev = []  # (node_index, arrival_grid_idx_at_node)
@@ -257,17 +299,19 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
     # cheaper stop (or the destination), capped by tank capacity. Leg
     # burns include each stop's detour (half before the pumps, half
     # after), so reported purchases and totals reconcile exactly:
-    # tank + purchased - consumed == arrival fuel.
+    # initial fuel + purchased - consumed == arrival fuel.
     plan = FuelPlan()
     seq = [cands[node_i - 1] for node_i, _ in chosen]
-    fuel = tank
+    fuel = initial_fuel_gallons
     prev_mile = 0.0
     miles_driven = total_miles
     for i, c in enumerate(seq):
         half_gal = c.detour_miles / (2.0 * mpg)
         at_pumps = fuel - (c.mile - prev_mile) / mpg - half_gal
-        # Next cheaper stop (strictly), else the destination.
-        target_mile, target_half = total_miles, 0.0
+        # Next cheaper stop (strictly), else the destination. The
+        # destination target includes the arrival reserve: buy enough
+        # to arrive with the reserve still in the tank.
+        target_mile, target_half = total_miles, arrival_reserve_gallons
         for nxt in seq[i + 1:]:
             if nxt.price < c.price:
                 target_mile = nxt.mile
@@ -287,6 +331,14 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
         miles_driven += c.detour_miles
         prev_mile = c.mile
     fuel -= (total_miles - prev_mile) / mpg
+
+    if fuel < arrival_reserve_gallons - 1e-9:
+        # Defensive: the DP's floored grid should make this unreachable.
+        seg = _uncovered_segment(
+            miles, [c.detour_miles for c in cands], total_miles,
+            range_miles, initial_fuel_gallons=initial_fuel_gallons,
+            reserve_gallons=arrival_reserve_gallons, mpg=mpg)
+        raise InfeasibleRoute(seg[0], seg[1], range_miles)
 
     plan.arrival_fuel_gallons = float(fuel)
     plan.gallons_purchased = sum(s.gallons_bought for s in plan.stops)

@@ -132,3 +132,54 @@ def geocode_place(text):
             "Geocoding service returned a malformed response.") from exc
     cache.set(key, value)
     return value
+
+
+SUGGEST_MIN_QUERY_LEN = 3
+SUGGEST_CACHE_TIMEOUT_S = 60 * 60  # 1h: place names change slowly
+
+
+def suggest_places(query):
+    """Return up to 5 US place suggestions for an autocomplete query.
+
+    Returns [{"label": ..., "lat": ..., "lng": ...}]. Queries shorter
+    than 3 characters return [] without an upstream call. Results are
+    cached for 1h and share the Nominatim 1 req/s throttle.
+    """
+    text = (query or "").strip()
+    if len(text) < SUGGEST_MIN_QUERY_LEN:
+        return []
+
+    key = f"suggest:{text.lower()}"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+
+    _status, results = get_json(
+        f"{settings.NOMINATIM_BASE_URL}/search",
+        params={
+            "q": text,
+            "format": "jsonv2",
+            "limit": 5,
+            "countrycodes": "us",
+        },
+        headers={"User-Agent": settings.HTTP_USER_AGENT},
+        timeout=15,
+        throttle=_throttle,
+        service="Geocoding",
+    )
+    if not isinstance(results, list):
+        logger.warning("suggest payload is not a list: %r", type(results))
+        raise UpstreamError("Geocoding service returned a malformed response.")
+
+    suggestions = []
+    for item in results:
+        try:
+            suggestions.append({
+                "label": item.get("display_name", text),
+                "lat": round(float(item["lat"]), 6),
+                "lng": round(float(item["lon"]), 6),
+            })
+        except (KeyError, TypeError, ValueError):
+            continue  # skip malformed entries, keep the rest
+    cache.set(key, suggestions, timeout=SUGGEST_CACHE_TIMEOUT_S)
+    return suggestions

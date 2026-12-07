@@ -14,7 +14,7 @@ from django.core.cache import cache
 
 from .geocoding import geocode_cache_key, geocode_place
 from .geometry import haversine_miles
-from .optimizer import plan_fuel_stops
+from .optimizer import InfeasibleRoute, plan_fuel_stops
 from .routing import get_route, route_cache_key
 from .stations import catalogue_mean_price, stations_near_route
 
@@ -49,6 +49,11 @@ def _count_geocode_calls(texts):
 
 def _stop_payload(stop):
     c = stop.candidate
+    # API-facing precision labels for the loader's geocode tiers:
+    # "nominatim" = the truck stop itself matched in OSM ("poi");
+    # "city" = GeoNames city centroid, i.e. approximate ("city_centroid").
+    precision = {"nominatim": "poi", "city": "city_centroid"}.get(
+        c.coordinate_precision, "unknown")
     return {
         "name": c.name,
         "city": c.city,
@@ -56,6 +61,7 @@ def _stop_payload(stop):
         "opis_id": c.station_id,
         "latitude": round(c.latitude, 6),
         "longitude": round(c.longitude, 6),
+        "coordinate_precision": precision,
         "mile_marker": round(c.mile, 1),
         "detour_miles_round_trip": round(c.detour_miles, 2),
         "price_per_gallon": round(c.price, 4),
@@ -65,7 +71,8 @@ def _stop_payload(stop):
     }
 
 
-def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
+def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles,
+              initial_fuel_fraction=1.0, arrival_reserve_gallons=0.0):
     """Build the full response payload for POST /api/route-fuel/."""
     started = time.perf_counter()
     geocode_calls = _count_geocode_calls([start_text, finish_text])
@@ -81,6 +88,22 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
     if haversine_miles(s_lat, s_lng, f_lat, f_lng) <= SAME_LOCATION_MILES:
         raise SameLocationError("Start and finish are the same location.")
 
+    tank_gallons = range_miles / mpg
+    initial_fuel_gallons = initial_fuel_fraction * tank_gallons
+    if initial_fuel_fraction >= 1.0:
+        start_text_assumption = "Vehicle starts with a full tank"
+    else:
+        start_text_assumption = (
+            f"Vehicle starts with {initial_fuel_fraction:.0%} of a tank "
+            f"({initial_fuel_gallons:.1f} gal)")
+    assumption = (
+        f"{start_text_assumption}; fuel_cost_usd is money spent at "
+        "en-route stops, consumption_cost_usd values all fuel burned.")
+    if arrival_reserve_gallons > 0:
+        assumption += (
+            f" Plan must arrive with at least "
+            f"{arrival_reserve_gallons:g} gal in reserve.")
+
     identity = {
         "start": {"query": start_text, "resolved": s_name,
                   "latitude": s_lat, "longitude": s_lng},
@@ -90,16 +113,18 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
             "range_miles": range_miles,
             "mpg": mpg,
             "corridor_miles": corridor_miles,
-            "tank_gallons": round(range_miles / mpg, 2),
-            "assumption": "Vehicle starts with a full tank; fuel_cost_usd "
-                          "is money spent at en-route stops, "
-                          "consumption_cost_usd values all fuel burned.",
+            "tank_gallons": round(tank_gallons, 2),
+            "initial_fuel_fraction": initial_fuel_fraction,
+            "initial_fuel_gallons": round(initial_fuel_gallons, 2),
+            "arrival_reserve_gallons": arrival_reserve_gallons,
+            "assumption": assumption,
         },
     }
 
     cache_key = (
-        f"plan:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
+        f"plan2:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
         f"|r{range_miles}|m{mpg}|c{corridor_miles}"
+        f"|i{initial_fuel_fraction}|v{arrival_reserve_gallons}"
     )
     cached = cache.get(cache_key)
     if cached:
@@ -125,7 +150,30 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
         (s_lat, s_lng), (f_lat, f_lng)
     )
     candidates = stations_near_route(polyline, corridor_miles)
-    plan = plan_fuel_stops(candidates, distance_miles, range_miles, mpg)
+    try:
+        plan = plan_fuel_stops(
+            candidates, distance_miles, range_miles, mpg,
+            initial_fuel_gallons=initial_fuel_gallons,
+            arrival_reserve_gallons=arrival_reserve_gallons,
+        )
+    except InfeasibleRoute as exc:
+        # A first-segment failure with a partial/empty starting tank is
+        # about the starting fuel, not the tank range — say so plainly.
+        if exc.from_mile == 0 and initial_fuel_gallons < tank_gallons:
+            if initial_fuel_gallons <= 0:
+                message = (
+                    "Vehicle starts with no fuel and no fuel station is "
+                    "reachable at the start point (mile 0). Increase "
+                    "initial_fuel_fraction or start at a station.")
+            else:
+                message = (
+                    f"Starting fuel ({initial_fuel_gallons:.1f} gal) cannot "
+                    f"reach the first station at mile {exc.to_mile:.0f}. "
+                    "Increase initial_fuel_fraction.")
+            raise InfeasibleRoute(
+                exc.from_mile, exc.to_mile, range_miles,
+                message=message) from exc
+        raise
 
     stops_payload = [_stop_payload(s) for s in plan.stops]
     gallons_purchased = round(

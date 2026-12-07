@@ -1,6 +1,6 @@
 {
   "info": {
-    "description": "Minimum-cost fuel-stop planning for US driving routes. Start the server with `python manage.py runserver`, then run these requests.",
+    "description": "Minimum-cost fuel-stop planning for US driving routes. Start the server with `python manage.py runserver`, then run these requests. Rate limits: route planning 30/min, geocode suggestions 60/min (429 beyond that); health is exempt.",
     "name": "Route Fuel API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -74,6 +74,34 @@
           ],
           "raw": "{{base_url}}/api/route-fuel/"
         }
+      }
+    },
+    {
+      "name": "Plan route \u2014 partial tank + arrival reserve",
+      "request": {
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Dallas, TX\",\n  \"finish\": \"Chicago, IL\",\n  \"initial_fuel_fraction\": 0.4,\n  \"arrival_reserve_gallons\": 5\n}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "url": {
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "route-fuel",
+            ""
+          ],
+          "raw": "{{base_url}}/api/route-fuel/"
+        },
+        "description": "Optional params: initial_fuel_fraction (0-1, default 1.0) starts the DP with 40% of a tank; arrival_reserve_gallons (default 0) forces the plan to arrive with at least 5 gallons. Both are echoed in parameters."
       }
     },
     {
@@ -155,6 +183,30 @@
           ],
           "raw": "{{base_url}}/api/route-fuel/"
         }
+      }
+    },
+    {
+      "name": "Geocode suggestions (autocomplete)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/geocode-suggest/?q=dalla",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "geocode-suggest",
+            ""
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "dalla"
+            }
+          ]
+        },
+        "description": "Up to 5 US place suggestions [{label, lat, lng}], cached 1h. Queries under 3 characters return []. Throttled at 60/min."
       }
     }
   ],

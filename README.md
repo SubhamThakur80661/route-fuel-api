@@ -79,7 +79,9 @@ in `samples/`.
 | `finish` | string | — | Place name or `"lat,lng"` |
 | `range_miles` | number | 500 | Miles per full tank (min 50) |
 | `mpg` | number | 10 | Fuel economy |
-| `corridor_miles` | number | 5 | Max one-way detour from route to a station |
+| `corridor_miles` | number | 5 | Max one-way straight-line distance from route to a station; detour fuel is included in the plan |
+| `initial_fuel_fraction` | number | 1.0 | Starting fuel as a fraction of the tank (0–1). `0` is feasible only if a station is reachable at the start point, else `422` |
+| `arrival_reserve_gallons` | number | 0 | Fuel that must remain on arrival (0 to tank size); the plan buys extra to honour it |
 
 Response for Dallas → Chicago (route geometry abridged; full body in
 `samples/dallas-chicago.json`):
@@ -91,6 +93,7 @@ Response for Dallas → Chicago (route geometry abridged; full body in
   "finish": {"query": "Chicago, IL", "resolved": "Chicago, South Chicago Township, Cook County, Illinois, United States",
              "latitude": 41.8755616, "longitude": -87.6244212},
   "parameters": {"range_miles": 500.0, "mpg": 10.0, "corridor_miles": 5.0, "tank_gallons": 50.0,
+                 "initial_fuel_fraction": 1.0, "initial_fuel_gallons": 50.0, "arrival_reserve_gallons": 0.0,
                  "assumption": "Vehicle starts with a full tank; fuel_cost_usd is money spent at en-route stops, consumption_cost_usd values all fuel burned."},
   "route": {"distance_miles": 966.5, "duration_hours": 17.02,
             "geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": ["..."]}}},
@@ -98,14 +101,17 @@ Response for Dallas → Chicago (route geometry abridged; full body in
     {"name": "EXTRA MILE TRUCK STOP", "city": "Hooks", "state": "TX", "opis_id": "68256",
      "latitude": 33.46623, "longitude": -94.28853, "mile_marker": 162.8,
      "detour_miles_round_trip": 1.14, "price_per_gallon": 2.8173,
+     "coordinate_precision": "city_centroid",
      "gallons_bought": 16.33, "cost_usd": 46.02, "fuel_on_arrival_gallons": 33.67},
     {"name": "RACETRAC #2641", "city": "Texarkana", "state": "TX", "opis_id": "73074",
      "latitude": 33.4733, "longitude": -94.043683, "mile_marker": 177.6,
      "detour_miles_round_trip": 0.43, "price_per_gallon": 2.8573,
+     "coordinate_precision": "poi",
      "gallons_bought": 1.56, "cost_usd": 4.45, "fuel_on_arrival_gallons": 48.44},
     {"name": "DEERFIELD TRAVEL CENTER", "city": "Steele", "state": "MO", "opis_id": "66643",
      "latitude": 36.08396, "longitude": -89.82925, "mile_marker": 515.1,
      "detour_miles_round_trip": 2.12, "price_per_gallon": 2.9757,
+     "coordinate_precision": "city_centroid",
      "gallons_bought": 29.12, "cost_usd": 86.66, "fuel_on_arrival_gallons": 16.12}
   ],
   "totals": {"stops": 3, "miles_driven_incl_detours": 970.1, "gallons_purchased": 47.01,
@@ -131,6 +137,29 @@ the external calls actually made and discloses the price source, so the
 "one routing call" claim and the price provenance are checkable in every
 response.
 
+Each fuel stop carries `coordinate_precision`: `"poi"` when the station
+was geocoded to its actual location, `"city_centroid"` when only the
+city centre is known — centroid stops are approximate (the demo labels
+them "approx. location"), so their detour is an estimate. Detours
+everywhere are straight-line estimates: twice the perpendicular
+distance from the route polyline, with the detour fuel included in the
+optimiser's cost model. The demo's corridor slider and the API default
+agree (5 miles).
+
+**Rate limits.** Route planning is throttled to 30 requests/minute per
+anonymous client (scoped DRF throttle; `429` beyond that), autocomplete
+to 60/minute, and `/api/health/` is exempt. The API is read-only:
+there are no station write endpoints, and DRF permissions default to
+authenticated with only the three public endpoints explicitly open.
+
+### `GET /api/geocode-suggest/?q=<text>`
+
+US place autocomplete for the demo: up to 5 Nominatim suggestions as
+`[{"label": ..., "lat": ..., "lng": ...}]`, cached 1h. Queries under
+3 characters return `[]` without an upstream call. Selecting a
+suggestion submits its coordinates directly, so no second geocode is
+needed.
+
 ### Errors
 
 All errors use a unified `{"error": ...}` envelope:
@@ -142,6 +171,7 @@ All errors use a unified `{"error": ...}` envelope:
 | `400` | Raw coordinates outside the USA (assignment scope is US routes) | `{"error": "Coordinates '51.5074,-0.1278' are outside the USA; this service only plans routes within the USA."}` |
 | `422` | Unroutable pair, or a route segment with no station reachable within one tank — the uncovered segment is named | see below |
 | `502` | Upstream map service (Nominatim/OSRM) unavailable or returned malformed data | `{"error": "Geocoding service unavailable: ..."}` |
+| `429` | Rate limit exceeded (30/min planning, 60/min autocomplete) | DRF throttle body |
 
 Real `422` body (Dallas → Chicago with `range_miles: 50`):
 
@@ -187,8 +217,9 @@ faster than a naive scan on the Seattle → Denver route.
 Stations live in an in-memory 0.5° grid index. For a route, only stations
 in grid cells the route passes through are projected onto the polyline,
 yielding each station's **mile marker** (distance along route) and
-**detour** (2 × perpendicular distance). Stations beyond the corridor
-(default 5 miles one-way) are dropped. A 1,300-mile route considers ~112
+**detour** (2 × straight-line perpendicular distance; the fuel for that
+detour is charged in the optimiser). Stations beyond the corridor
+(default 5 miles one-way, same as the demo slider) are dropped. A 1,300-mile route considers ~112
 candidates out of 6,583 routable stations.
 
 ### Optimiser (exact DP + continuous refinement)
@@ -208,7 +239,12 @@ exactly. The test suite verifies the optimiser against an independent
 brute-force solver on 300 random cases.
 
 **Assumptions** (also echoed in every API response): the vehicle starts
-with a full tank; `fuel_cost_usd` is money spent at en-route stops while
+with a full tank unless `initial_fuel_fraction` says otherwise (the DP
+start state is that fraction of the tank; with 0 fuel a station must be
+reachable at the start point, else `422`), and must arrive with at
+least `arrival_reserve_gallons` (destination acceptance in the DP
+requires it, so the plan buys extra when needed); `fuel_cost_usd` is
+money spent at en-route stops while
 `consumption_cost_usd` values all fuel burned (weighted-average price
 paid, or the catalogue mean when nothing is purchased); detours are
 modelled as round-trip off-route distance (2 × perpendicular distance
@@ -273,9 +309,12 @@ every dropped row is accounted for:
   OSRM/Nominatim or use a commercial provider — the clients are isolated
   in `fuelroute/services/routing.py`, `geocoding.py` and `upstream.py`.
 - **Geocode precision.** Most stations use city centroids, so a station's
-  detour can be off by a few miles (more in large metros). The corridor
-  parameter absorbs this; POI-level refinement improves stations
-  incrementally and `load_stations` picks up upgrades on re-run.
+  detour can be off by a few miles (more in large metros). This is
+  disclosed per stop: the API returns `coordinate_precision`
+  (`"poi"` vs `"city_centroid"`) and the demo marks centroid stops
+  "approx. location". The corridor parameter absorbs the error;
+  POI-level refinement improves stations incrementally and
+  `load_stations` picks up upgrades on re-run.
 - **Detour model.** Detours are straight-line corridor estimates
   (perpendicular distance × 2), not per-station road routing; real
   exit-to-station road distance varies. A production version would
@@ -299,10 +338,13 @@ every dropped row is accounted for:
 python manage.py test
 ```
 
-45 tests, fully offline (OSRM/Nominatim mocked): optimiser hand-computed
+66 tests, fully offline (OSRM/Nominatim mocked): optimiser hand-computed
 cases including detour traps, optimality vs. brute force on 300 random
-cases, totals reconciliation, cache-hit identity, import validation
-(US filtering, duplicate-price averaging, geocoding assignment), and
+cases, partial starting fuel and arrival-reserve behaviour (including
+zero-fuel starts), totals reconciliation, cache-hit identity, import
+validation (US filtering, duplicate-price averaging, geocoding
+assignment), per-stop coordinate-precision disclosure, throttle and
+permission configuration, geocode-suggest shape/caching, and
 API/upstream error paths (400/422/502, including same-location and
 outside-USA rejections).
 

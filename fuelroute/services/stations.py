@@ -117,6 +117,7 @@ def stations_near_route(polyline, corridor_miles):
                     detour_miles=2.0 * perp,
                     latitude=st.latitude,
                     longitude=st.longitude,
+                    coordinate_precision=st.geocode_precision,
                 )
             )
     candidates.sort(key=lambda c: c.mile)

@@ -277,5 +277,103 @@ class GridFloor(unittest.TestCase):
         self.assertGreater(checked, 20)
 
 
+class PartialStartAndReserve(unittest.TestCase):
+    def test_partial_start_forces_stops_full_tank_would_skip(self):
+        # 450 mi route, tank 50 gal: a full tank needs no stop. Starting
+        # with 20 gal (200 mi of range) forces two stops: top up at the
+        # pricey station (mile 190) just enough to reach the cheaper
+        # one (mile 300), then buy the rest there.
+        cands = [cand(190, 4.0), cand(300, 3.0)]
+        full = plan_fuel_stops(cands, total_miles=450)
+        self.assertEqual(full.stops, [])
+        plan = plan_fuel_stops(cands, total_miles=450,
+                               initial_fuel_gallons=20.0)
+        self.assertEqual(len(plan.stops), 2)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 10.0)
+        self.assertAlmostEqual(plan.stops[1].gallons_bought, 15.0)
+        self.assertAlmostEqual(plan.total_cost, 85.0)
+        self.assertAlmostEqual(plan.arrival_fuel_gallons, 0.0)
+        # Reconciliation uses the initial fuel, not a full tank.
+        self.assertAlmostEqual(
+            20.0 + plan.gallons_purchased - plan.gallons_consumed,
+            plan.arrival_fuel_gallons, places=6)
+
+    def test_zero_start_with_station_at_mile_zero(self):
+        # No fuel on board, but a station at the start point itself.
+        # It is also the cheapest station, so the plan buys all 30 gal
+        # there and skips the pricier mile-200 station entirely.
+        plan = plan_fuel_stops(
+            [cand(0, 3.0), cand(200, 4.0)], total_miles=300,
+            initial_fuel_gallons=0.0)
+        self.assertEqual(len(plan.stops), 1)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 30.0)
+        self.assertAlmostEqual(plan.total_cost, 90.0)
+
+    def test_zero_start_without_start_station_is_infeasible(self):
+        with self.assertRaises(InfeasibleRoute):
+            plan_fuel_stops([cand(50, 3.0)], total_miles=300,
+                            initial_fuel_gallons=0.0)
+
+    def test_zero_start_cannot_reach_offroute_station_at_mile_zero(self):
+        # A mile-0 station with a detour still needs fuel to reach its
+        # pumps; with an empty tank it is unreachable.
+        with self.assertRaises(InfeasibleRoute):
+            plan_fuel_stops([cand(0, 3.0, detour=4.0)], total_miles=300,
+                            initial_fuel_gallons=0.0)
+
+    def test_arrival_reserve_forces_purchase(self):
+        # 450 mi on a full tank arrives with 5 gal; a 10-gal reserve
+        # forces a 5-gal purchase at the mile-200 station.
+        plan = plan_fuel_stops([cand(200, 3.0)], total_miles=450,
+                               arrival_reserve_gallons=10.0)
+        self.assertEqual(len(plan.stops), 1)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 5.0)
+        self.assertAlmostEqual(plan.total_cost, 15.0)
+        self.assertGreaterEqual(plan.arrival_fuel_gallons, 10.0 - 1e-9)
+
+    def test_arrival_reserve_infeasible_without_stations(self):
+        with self.assertRaises(InfeasibleRoute):
+            plan_fuel_stops([], total_miles=500,
+                            arrival_reserve_gallons=5.0)
+
+    def test_reserve_respected_on_random_cases(self):
+        rng = random.Random(4242)
+        checked = 0
+        for _trial in range(100):
+            n = rng.randint(1, 6)
+            miles = sorted(rng.sample(range(60, 1400, 20), n))
+            cands = [
+                cand(m, round(rng.uniform(2.6, 5.5), 2),
+                     detour=rng.choice([0.0, 6.0, 15.0]))
+                for m in miles
+            ]
+            total = miles[-1] + rng.choice([100, 200, 300])
+            initial = rng.choice([0.0, 10.0, 25.0, 50.0])
+            if initial == 0.0:
+                cands = [cand(0, 3.2)] + cands
+            reserve = rng.choice([0.0, 3.0, 7.5])
+            try:
+                plan = plan_fuel_stops(
+                    cands, total, 500.0, 10.0,
+                    initial_fuel_gallons=initial,
+                    arrival_reserve_gallons=reserve)
+            except InfeasibleRoute:
+                continue
+            self.assertGreaterEqual(
+                plan.arrival_fuel_gallons, reserve - 1e-9)
+            self.assertAlmostEqual(
+                initial + plan.gallons_purchased - plan.gallons_consumed,
+                plan.arrival_fuel_gallons, places=6)
+            checked += 1
+        self.assertGreater(checked, 20)
+
+    def test_invalid_initial_or_reserve_rejected(self):
+        with self.assertRaises(ValueError):
+            plan_fuel_stops([], total_miles=100, initial_fuel_gallons=51.0)
+        with self.assertRaises(ValueError):
+            plan_fuel_stops([], total_miles=100,
+                            arrival_reserve_gallons=51.0)
+
+
 if __name__ == "__main__":
     unittest.main()
