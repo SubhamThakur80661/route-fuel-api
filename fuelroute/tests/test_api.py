@@ -22,6 +22,17 @@ def fake_route(start, finish):
     return polyline, geojson, 900.0, 13 * 3600
 
 
+def fake_short_route(start, finish):
+    # 300-mile route: inside the default 500-mile tank range.
+    coords = ROUTE_COORDS[:11]
+    polyline = RoutePolyline(coords, total_miles=300.0)
+    geojson = {
+        "type": "LineString",
+        "coordinates": [[lng, lat] for lat, lng in coords],
+    }
+    return polyline, geojson, 300.0, 5 * 3600
+
+
 def fake_geocode(text):
     table = {
         "Start City": (35.0, -100.0, "Start City, USA"),
@@ -145,6 +156,54 @@ class RouteFuelApiTests(TestCase):
         self.assertAlmostEqual(
             reconciled,
             data["totals"]["fuel_remaining_on_arrival_gallons"], delta=0.05)
+
+    @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
+    @patch("fuelroute.services.planner.get_route", side_effect=fake_short_route)
+    def test_zero_stop_trip_still_has_consumption_cost(self, _route, _geo):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "Start City", "finish": "Finish City"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        totals = resp.json()["totals"]
+        self.assertEqual(totals["stops"], 0)
+        self.assertEqual(totals["fuel_cost_usd"], 0.0)
+        # 300 mi at 10 mpg burns 30 gal, valued at the catalogue mean
+        # price (stations at $3.00 and $4.50 → $3.75/gal).
+        self.assertGreater(totals["consumption_cost_usd"], 0)
+        self.assertAlmostEqual(totals["consumption_cost_usd"], 112.50,
+                               delta=1.0)
+        self.assertAlmostEqual(
+            totals["cost_per_mile_usd"],
+            totals["consumption_cost_usd"]
+            / totals["miles_driven_incl_detours"],
+            delta=0.001)
+
+    @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
+    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    def test_consumption_cost_uses_weighted_average_price(self, _route, _geo):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "Start City", "finish": "Finish City"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        totals = resp.json()["totals"]
+        self.assertGreater(totals["gallons_purchased"], 0)
+        weighted_avg = (totals["fuel_cost_usd"]
+                        / totals["gallons_purchased"])
+        self.assertAlmostEqual(
+            totals["consumption_cost_usd"],
+            totals["gallons_consumed"] * weighted_avg, delta=0.05)
+        self.assertAlmostEqual(
+            totals["cost_per_mile_usd"],
+            totals["consumption_cost_usd"]
+            / totals["miles_driven_incl_detours"],
+            delta=0.001)
+        # Single stop at $3.00/gal → 90 gal burned ≈ $270 trip cost.
+        self.assertAlmostEqual(totals["consumption_cost_usd"], 270.0,
+                               delta=3.0)
 
     def test_non_us_coordinates_return_400(self):
         # London coordinates: valid lat,lng but outside the USA.

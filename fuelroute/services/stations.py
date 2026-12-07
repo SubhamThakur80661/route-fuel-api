@@ -16,6 +16,8 @@ _MILES_PER_DEG = math.radians(1.0) * 3958.8  # ~69.09
 _lock = threading.Lock()
 _index = None
 _index_fingerprint = None
+_mean_price = None
+_mean_price_fingerprint = None
 
 
 def _cell_key(lat, lng):
@@ -47,6 +49,29 @@ def _get_index():
         if _index is None or fingerprint != _index_fingerprint:
             _index, _index_fingerprint = grid, fingerprint
         return _index
+
+
+def catalogue_mean_price():
+    """Mean price across all routable stations (USD/gallon).
+
+    Used to value fuel burned on trips with no en-route purchases.
+    Cached against the same fingerprint as the spatial index, so a
+    catalogue reload invalidates it.
+    """
+    global _mean_price, _mean_price_fingerprint
+    fingerprint = _fingerprint()
+    if _mean_price is not None and fingerprint == _mean_price_fingerprint:
+        return _mean_price
+    from django.db.models import Avg
+
+    mean = Station.objects.filter(
+        latitude__isnull=False, longitude__isnull=False
+    ).aggregate(mean=Avg("price"))["mean"]
+    mean = float(mean) if mean is not None else 0.0
+    with _lock:
+        if _mean_price is None or fingerprint != _mean_price_fingerprint:
+            _mean_price, _mean_price_fingerprint = mean, fingerprint
+        return _mean_price
 
 
 def stations_near_route(polyline, corridor_miles):

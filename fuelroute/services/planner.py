@@ -16,7 +16,7 @@ from .geocoding import geocode_cache_key, geocode_place
 from .geometry import haversine_miles
 from .optimizer import plan_fuel_stops
 from .routing import get_route, route_cache_key
-from .stations import stations_near_route
+from .stations import catalogue_mean_price, stations_near_route
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +91,9 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
             "mpg": mpg,
             "corridor_miles": corridor_miles,
             "tank_gallons": round(range_miles / mpg, 2),
-            "assumption": "Vehicle starts with a full tank; total cost is "
-                          "money spent at en-route stops.",
+            "assumption": "Vehicle starts with a full tank; fuel_cost_usd "
+                          "is money spent at en-route stops, "
+                          "consumption_cost_usd values all fuel burned.",
         },
     }
 
@@ -127,6 +128,23 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
     plan = plan_fuel_stops(candidates, distance_miles, range_miles, mpg)
 
     stops_payload = [_stop_payload(s) for s in plan.stops]
+    gallons_purchased = round(
+        sum(s["gallons_bought"] for s in stops_payload), 2)
+    # Total is exactly the sum of the rounded per-stop costs.
+    fuel_cost = round(sum(s["cost_usd"] for s in stops_payload), 2)
+    gallons_consumed = round(plan.gallons_consumed, 2)
+    miles_driven = round(plan.miles_driven, 1)
+    # Trip fuel cost: value ALL fuel burned, not just en-route purchases.
+    # With purchases, use the trip's weighted-average price paid; with
+    # none (starting tank covered the trip), use the catalogue mean.
+    if gallons_purchased > 0:
+        unit_price = fuel_cost / gallons_purchased
+    else:
+        unit_price = catalogue_mean_price()
+    consumption_cost = round(gallons_consumed * unit_price, 2)
+    cost_per_mile = (
+        round(consumption_cost / miles_driven, 4) if miles_driven > 0 else 0.0
+    )
     computed = {
         "route": {
             "distance_miles": round(distance_miles, 1),
@@ -138,12 +156,12 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
         "fuel_stops": stops_payload,
         "totals": {
             "stops": len(plan.stops),
-            "miles_driven_incl_detours": round(plan.miles_driven, 1),
-            "gallons_purchased": round(
-                sum(s["gallons_bought"] for s in stops_payload), 2),
-            "gallons_consumed": round(plan.gallons_consumed, 2),
-            # Total is exactly the sum of the rounded per-stop costs.
-            "fuel_cost_usd": round(sum(s["cost_usd"] for s in stops_payload), 2),
+            "miles_driven_incl_detours": miles_driven,
+            "gallons_purchased": gallons_purchased,
+            "gallons_consumed": gallons_consumed,
+            "fuel_cost_usd": fuel_cost,
+            "consumption_cost_usd": consumption_cost,
+            "cost_per_mile_usd": cost_per_mile,
             "fuel_remaining_on_arrival_gallons": round(
                 plan.arrival_fuel_gallons, 2) + 0.0,
         },

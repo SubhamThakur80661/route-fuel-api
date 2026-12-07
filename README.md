@@ -91,7 +91,7 @@ Response for Dallas → Chicago (route geometry abridged; full body in
   "finish": {"query": "Chicago, IL", "resolved": "Chicago, South Chicago Township, Cook County, Illinois, United States",
              "latitude": 41.8755616, "longitude": -87.6244212},
   "parameters": {"range_miles": 500.0, "mpg": 10.0, "corridor_miles": 5.0, "tank_gallons": 50.0,
-                 "assumption": "Vehicle starts with a full tank; total cost is money spent at en-route stops."},
+                 "assumption": "Vehicle starts with a full tank; fuel_cost_usd is money spent at en-route stops, consumption_cost_usd values all fuel burned."},
   "route": {"distance_miles": 966.5, "duration_hours": 17.02,
             "geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": ["..."]}}},
   "fuel_stops": [
@@ -110,6 +110,7 @@ Response for Dallas → Chicago (route geometry abridged; full body in
   ],
   "totals": {"stops": 3, "miles_driven_incl_detours": 970.1, "gallons_purchased": 47.01,
              "gallons_consumed": 97.01, "fuel_cost_usd": 137.13,
+             "consumption_cost_usd": 282.98, "cost_per_mile_usd": 0.2917,
              "fuel_remaining_on_arrival_gallons": 0.0},
   "meta": {"candidate_stations_considered": 156, "cache": "miss",
            "external_calls": {"geocodes": 2, "routes": 1},
@@ -119,7 +120,13 @@ Response for Dallas → Chicago (route geometry abridged; full body in
 ```
 
 Totals reconcile exactly: starting tank (50.0) + purchased (47.01) −
-consumed (97.01) = fuel remaining on arrival (0.0). `meta` also reports
+consumed (97.01) = fuel remaining on arrival (0.0). Two cost figures
+are reported: `fuel_cost_usd` is the en-route spend (money handed over
+at stops — $0 on trips the starting tank covers), while
+`consumption_cost_usd` values *all* fuel burned over the trip distance
+at the trip's weighted-average price paid (or the catalogue mean price
+when nothing was purchased), with `cost_per_mile_usd` derived from it.
+`meta` also reports
 the external calls actually made and discloses the price source, so the
 "one routing call" claim and the price provenance are checkable in every
 response.
@@ -201,19 +208,21 @@ exactly. The test suite verifies the optimiser against an independent
 brute-force solver on 300 random cases.
 
 **Assumptions** (also echoed in every API response): the vehicle starts
-with a full tank; `fuel_cost_usd` is money spent at en-route stops;
-detours are modelled as round-trip off-route distance (2 × perpendicular
-distance to the route polyline).
+with a full tank; `fuel_cost_usd` is money spent at en-route stops while
+`consumption_cost_usd` values all fuel burned (weighted-average price
+paid, or the catalogue mean when nothing is purchased); detours are
+modelled as round-trip off-route distance (2 × perpendicular distance
+to the route polyline).
 
 ## Benchmarks (saved responses in `samples/`)
 
-| Route | Distance | Stops | Candidates | Optimal cost | Fill-up cost | Saved |
-|---|---:|---:|---:|---:|---:|---:|
-| Dallas → Chicago | 966.5 mi | 3 | 156 | $137.13 | $151.28 | $14.15 (9%) |
-| Seattle → Denver | 1,302.8 mi | 6 | 112 | $261.59 | $597.65 | $336.06 (56%) |
-| Atlanta → Dallas | 782.6 mi | 1 | 116 | $80.01 | $81.84 | $1.83 (2%) |
-| Los Angeles → Phoenix | 372.6 mi | 0 | 33 | $0.00 | $0.00 | — (one tank) |
-| New York → Boston | 213.5 mi | 0 | 36 | $0.00 | $0.00 | — (one tank) |
+| Route | Distance | Stops | Candidates | En-route spend | Trip fuel cost | Fill-up cost | Saved |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Dallas → Chicago | 966.5 mi | 3 | 156 | $137.13 | $282.98 ($0.2917/mi) | $151.28 | $14.15 (9%) |
+| Seattle → Denver | 1,302.8 mi | 6 | 112 | $261.59 | $422.99 ($0.3228/mi) | $597.65 | $336.06 (56%) |
+| Atlanta → Dallas | 782.6 mi | 1 | 116 | $80.01 | $220.63 ($0.2812/mi) | $81.84 | $1.83 (2%) |
+| Los Angeles → Phoenix | 372.6 mi | 0 | 33 | $0.00 | $127.29 ($0.3416/mi) | $0.00 | — (one tank) |
+| New York → Boston | 213.5 mi | 0 | 36 | $0.00 | $72.93 ($0.3416/mi) | $0.00 | — (one tank) |
 
 ## Station data quality
 
@@ -290,7 +299,7 @@ every dropped row is accounted for:
 python manage.py test
 ```
 
-43 tests, fully offline (OSRM/Nominatim mocked): optimiser hand-computed
+45 tests, fully offline (OSRM/Nominatim mocked): optimiser hand-computed
 cases including detour traps, optimality vs. brute force on 300 random
 cases, totals reconciliation, cache-hit identity, import validation
 (US filtering, duplicate-price averaging, geocoding assignment), and
