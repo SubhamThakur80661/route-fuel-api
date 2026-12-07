@@ -834,13 +834,17 @@ function renderHero(data){
   countUp($("#stat-stops"), displayed.stops, t.stops, dur, v => String(Math.round(v)));
   countUp($("#stat-fuel"), displayed.fuel, t.gallons_purchased, dur, v => fmt1(v));
   displayed = {cost: t.fuel_cost_usd, dist: r.distance_miles, stops: t.stops, fuel: t.gallons_purchased};
-  $("#stat-cost-sub").textContent = data.fuel_stops.length ? "en-route purchases only" : "no en-route purchases";
+  $("#stat-cost-sub").textContent = data.fuel_stops.length ? "en-route purchases only" : "no purchases needed";
   $("#stat-dist-sub").innerHTML = "<b>" + fmt1(r.duration_hours) + " h</b> drive · " + fmt1(t.miles_driven_incl_detours) + " mi incl. detours";
-  $("#stat-fuel-sub").innerHTML = "<b>" + fmt1(t.gallons_consumed) + " gal</b> consumed · " + fmt1(t.fuel_remaining_on_arrival_gallons) + " gal left";
+  const DATASET_AVG_PRICE = 3.4324; // US mean of supplied OPIS dataset
+  const consumedValue = t.gallons_purchased > 0
+    ? t.gallons_consumed * (t.fuel_cost_usd / t.gallons_purchased)
+    : t.gallons_consumed * DATASET_AVG_PRICE;
+  $("#stat-fuel-sub").innerHTML = "<b>" + fmt1(t.gallons_consumed) + " gal</b> consumed (≈" + fmtMoney(consumedValue) + " of fuel" + (t.gallons_purchased > 0 ? " at prices paid" : " at dataset-avg $3.43/gal") + ") · " + fmt1(t.fuel_remaining_on_arrival_gallons) + " gal left";
   $("#assumption").textContent = data.parameters.assumption || "";
   const slot = $("#savings-slot");
   if (!data.fuel_stops.length){
-    slot.innerHTML = '<span class="savings-chip zero"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5 10 17.5 19 7" stroke="#38e1ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No stops needed — one tank covers this route</span>';
+    slot.innerHTML = '<span class="savings-chip zero"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5 10 17.5 19 7" stroke="#38e1ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No stops needed — ' + fmt1(t.gallons_consumed) + ' gal from your starting tank covers this route</span>';
   } else {
     const tank = data.parameters.tank_gallons;
     const baseline = data.fuel_stops.reduce((sum, s) => sum + Math.max(0, tank - s.fuel_on_arrival_gallons) * s.price_per_gallon, 0);
