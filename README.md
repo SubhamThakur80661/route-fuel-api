@@ -1,15 +1,55 @@
 # Route Fuel API
 
-Minimum-cost fuel-stop planning for US driving routes. Given a start and a
-finish location, the API finds the driving route, locates truck stops near
-it from the supplied OPIS fuel-price dataset, and computes the cheapest set
-of fuel stops for a vehicle with a 500-mile tank range at 10 mpg — returning
-the route as GeoJSON (ready to draw on a map), the ordered stops with
-purchase amounts, and the total fuel cost.
+**Provably cheapest fuel stops for US driving routes** — a Django API that
+finds the route, then computes the minimum-cost set of fuel stops for a
+vehicle with a 500-mile tank range at 10 mpg, using the supplied OPIS
+fuel-price dataset. The optimiser is exact (not greedy), accounts for the
+fuel burned on station detours, and is verified against an independent
+brute-force solver on 300 random cases.
 
 Built for the Spotter Backend (Django) Engineer assessment.
 
+**▶ Live demo:** <https://route-fuel-api.onrender.com/demo/> ·
+**API:** `POST https://route-fuel-api.onrender.com/api/route-fuel/` ·
+**Health:** <https://route-fuel-api.onrender.com/api/health/>
+
+![Demo](docs/demo.png)
+
+## Why not greedy?
+
+The obvious strategy — drive, and fill the tank whenever you stop — is
+expensive. So is the classic greedy rule ("buy just enough to reach the
+next cheaper station"): once a station sits off-route, chasing a slightly
+cheaper price can burn more in detour fuel than it saves. This API instead
+solves the problem exactly with dynamic programming over
+(station, fuel-level) states, detour fuel included, then refines purchase
+amounts to the continuous optimum on the chosen stop sequence.
+
+Measured against the fill-up-at-every-stop baseline on the same stops:
+
+| Route | Optimal plan | Fill up everywhere | Saved |
+|---|---:|---:|---:|
+| Seattle → Denver (1,302.8 mi, 6 stops) | $261.59 | $597.65 | **$336.06 (56%)** |
+| Dallas → Chicago (966.5 mi, 2 stops) | $135.94 | $189.38 | **$53.44 (28%)** |
+| Atlanta → Dallas (782.6 mi, 1 stop) | $80.01 | $81.84 | $1.83 (2%) |
+
+The Dallas plan shows the mechanism: it buys 16.33 gal at Hooks, TX
+($2.8173/gal), arrives at Marion, IL with 1.05 gal left, and buys exactly
+the 30.70 gal needed to reach Chicago — no gallon is bought at a higher
+price than necessary, and no detour is taken unless it pays for itself.
+
 ## Quick start
+
+Try the hosted API (free tier — first request after idle may take ~30 s
+to wake):
+
+```bash
+curl -X POST https://route-fuel-api.onrender.com/api/route-fuel/ \
+  -H 'Content-Type: application/json' \
+  -d '{"start": "Dallas, TX", "finish": "Chicago, IL"}'
+```
+
+Or run it locally:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -19,17 +59,9 @@ python manage.py load_stations     # loads + geocodes the station catalogue
 python manage.py runserver
 ```
 
-Then open the interactive demo at <http://127.0.0.1:8000/demo/> or call the
-API directly:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/route-fuel/ \
-  -H 'Content-Type: application/json' \
-  -d '{"start": "Dallas, TX", "finish": "Chicago, IL"}'
-```
-
-A Postman collection is included (`postman_collection.json`). Sample
-responses for five routes live in `samples/`.
+Then open <http://127.0.0.1:8000/demo/>. A Postman collection is included
+(`postman_collection.json`); full sample responses for five routes live
+in `samples/`.
 
 ## API
 
@@ -39,79 +71,91 @@ responses for five routes live in `samples/`.
 |---|---|---|---|
 | `start` | string | — | Place name (`"Dallas, TX"`) or `"lat,lng"` |
 | `finish` | string | — | Place name or `"lat,lng"` |
-| `range_miles` | number | 500 | Miles per full tank |
+| `range_miles` | number | 500 | Miles per full tank (min 50) |
 | `mpg` | number | 10 | Fuel economy |
 | `corridor_miles` | number | 5 | Max one-way detour from route to a station |
 
-Response (abridged — full example in `samples/dallas-chicago.json`):
+Response for Dallas → Chicago (route geometry abridged; full body in
+`samples/dallas-chicago.json`):
 
 ```json
 {
   "start":  {"query": "Dallas, TX", "resolved": "Dallas, Dallas County, Texas, United States",
              "latitude": 32.7762719, "longitude": -96.7968559},
-  "finish": {"query": "Chicago, IL", "resolved": "Chicago, Cook County, Illinois, United States",
+  "finish": {"query": "Chicago, IL", "resolved": "Chicago, South Chicago Township, Cook County, Illinois, United States",
              "latitude": 41.8755616, "longitude": -87.6244212},
-  "parameters": {"range_miles": 500, "mpg": 10, "corridor_miles": 5, "tank_gallons": 50.0,
+  "parameters": {"range_miles": 500.0, "mpg": 10.0, "corridor_miles": 5.0, "tank_gallons": 50.0,
                  "assumption": "Vehicle starts with a full tank; total cost is money spent at en-route stops."},
   "route": {"distance_miles": 966.5, "duration_hours": 17.02,
             "geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": ["..."]}}},
   "fuel_stops": [
-    {"name": "EXTRA MILE TRUCK STOP", "city": "Hooks", "state": "TX", "mile_marker": 162.8,
+    {"name": "EXTRA MILE TRUCK STOP", "city": "Hooks", "state": "TX", "opis_id": "68256",
+     "latitude": 33.46623, "longitude": -94.28853, "mile_marker": 162.8,
      "detour_miles_round_trip": 1.14, "price_per_gallon": 2.8173,
-     "gallons_bought": 16.31, "cost_usd": 45.96}
+     "gallons_bought": 16.33, "cost_usd": 46.02, "fuel_on_arrival_gallons": 33.67},
+    {"name": "HUCKS FOOD & FUEL #379", "city": "Marion", "state": "IL", "opis_id": "69861",
+     "latitude": 37.73061, "longitude": -88.93313, "mile_marker": 650.3,
+     "detour_miles_round_trip": 2.75, "price_per_gallon": 2.929,
+     "gallons_bought": 30.7, "cost_usd": 89.92, "fuel_on_arrival_gallons": 1.05}
   ],
-  "totals": {"stops": 2, "miles_driven_incl_detours": 970.3, "gallons_purchased": 47.19,
-             "gallons_consumed": 97.03, "fuel_cost_usd": 136.39},
-  "meta": {"candidate_stations_considered": 156, "cache": "miss", "response_time_ms": 4380}
+  "totals": {"stops": 2, "miles_driven_incl_detours": 970.3, "gallons_purchased": 47.03,
+             "gallons_consumed": 97.03, "fuel_cost_usd": 135.94,
+             "fuel_remaining_on_arrival_gallons": 0.0},
+  "meta": {"candidate_stations_considered": 156, "cache": "miss", "response_time_ms": 3462}
 }
 ```
 
-Errors are explicit: `400` for an unresolvable place, `422` for an
-unroutable pair or a route segment with no station reachable within one
-tank (the response names the uncovered mile segment).
+Totals reconcile exactly: starting tank (50.0) + purchased (47.03) −
+consumed (97.03) = fuel remaining on arrival (0.0).
+
+### Errors
+
+All errors use a unified `{"error": ...}` envelope:
+
+| Status | Meaning | Example |
+|---|---|---|
+| `400` | Unresolvable place or invalid parameters | `{"error": "range_miles: Ensure this value is greater than or equal to 50."}` |
+| `422` | Unroutable pair, or a route segment with no station reachable within one tank — the uncovered segment is named | see below |
+| `502` | Upstream map service (Nominatim/OSRM) unavailable or returned malformed data | `{"error": "Geocoding service unavailable: ..."}` |
+
+Real `422` body (Dallas → Chicago with `range_miles: 50`):
+
+```json
+{"error": "No fuel station reachable between mile 588 and mile 642: gap of 54 miles exceeds the 50-mile tank range.",
+ "detail": {"uncovered_segment_miles": [588.0, 642.3],
+            "hint": "Increase corridor_miles or range_miles, or check station coverage along this segment."}}
+```
 
 ### `GET /api/health/`
 
-Returns `{"status": "ok", "stations_loaded": ..., "stations_geocoded": ...}`.
+```json
+{"status": "ok", "stations_loaded": 6738, "stations_geocoded": 6583}
+```
 
 ### `GET /demo/`
 
-Leaflet map demo: enter start/finish, see the route and stops drawn, with
-per-stop purchase details.
+Interactive map demo: the route draws itself, stops pop in with prices
+and purchase amounts, and a savings chip shows what the optimiser saved
+versus filling up at every stop.
 
 ## How it works
 
-```
-start/finish text
-  └─ Nominatim geocode (≤2 calls, cached 24h)
-      └─ OSRM driving route (1 call, cached) ── polyline + distance
-          └─ station candidates: grid index lookup + projection onto route
-              └─ DP optimiser ── stops, purchases, total cost
+```mermaid
+flowchart LR
+    A[POST /api/route-fuel/] --> B[Nominatim geocode ≤2 calls, cached]
+    B --> C[OSRM driving route — 1 call, cached]
+    C --> D[Grid index + projection: 6,583 stations → ~150 candidates]
+    D --> E[Exact DP optimiser incl. detour fuel]
+    E --> F[GeoJSON route + stops + totals + meta]
+    G[(OPIS CSV · 8,151 rows)] --> H[load_stations: dedupe + offline geocode]
+    H --> D
 ```
 
 **External calls per uncached request: at most 3** (2 geocodes + 1 route),
-and zero on a cache hit. Everything else is local.
-
-### Station data & geocoding (offline)
-
-The supplied CSV has 8,151 rows with highway-exit addresses and no
-coordinates. `load_stations` turns it into a routable catalogue:
-
-1. **Dedupe** by OPIS Truckstop ID → 6,738 unique stations. Where an ID
-   appears with several prices (different racks), the lowest listed price
-   is kept.
-2. **Geocode offline**, best precision first:
-   - Nominatim POI match (`data/geocode_cache.json`) — the truck stop
-     itself located in OpenStreetMap, accepted only within 25 miles of its
-     city centroid;
-   - GeoNames city centroid (`data/city_centroids.json`) — truck stops sit
-     at interstate exits in/near their named town, so the centroid is
-     typically within a few miles of the real location;
-   - otherwise the station is stored without coordinates and excluded from
-     routing (counted in the load report; nothing is fabricated).
-3. Result: **6,583 of 6,738 stations (97.7%) usable for routing**. Each
-   station records its geocode precision. Runtime requests never geocode
-   stations.
+and zero on a cache hit (~20 ms). Planning itself runs in tens of
+milliseconds; cold latency (1.8–3.5 s) is dominated by the two free public
+APIs. Station projection uses a segment bounding-box prefilter, 2.5×
+faster than a naive scan on the Seattle → Denver route.
 
 ### Candidate selection
 
@@ -119,10 +163,10 @@ Stations live in an in-memory 0.5° grid index. For a route, only stations
 in grid cells the route passes through are projected onto the polyline,
 yielding each station's **mile marker** (distance along route) and
 **detour** (2 × perpendicular distance). Stations beyond the corridor
-(default 5 miles one-way) are dropped. A 1,300-mile route considers
-~110–160 candidates out of 6,583 stations.
+(default 5 miles one-way) are dropped. A 1,300-mile route considers ~112
+candidates out of 6,583 routable stations.
 
-### Optimiser (exact DP)
+### Optimiser (exact DP + continuous refinement)
 
 State `A[i][f]` = minimum money spent to arrive at station *i* with *f*
 gallons in the tank (fuel discretized to 0.1-gal steps, arrivals floored
@@ -131,47 +175,66 @@ or stop: stopping burns the detour fuel (half to reach the pumps — so a
 stop is only possible with enough fuel on board — half returning), then
 buys any amount up to a full tank. Transitions to later stations burn the
 leg's fuel. The stop transition uses a prefix-minimum trick to stay O(F)
-per station; propagation is a shifted vector minimum. The optimal plan is
-recovered by backtracking.
-
-The classic greedy ("buy just enough to reach the next cheaper station")
-is *not* used: with detours it is provably wrong — it will chase a
-slightly cheaper station whose detour costs more than the saving. The DP
-handles detours exactly. The test suite verifies the DP against an
-independent brute-force optimiser on 300 random cases.
+per station; propagation is a shifted vector minimum. The optimal stop
+sequence is recovered by backtracking, then purchase amounts are refined
+to the continuous optimum on that sequence with the look-ahead rule (buy
+only enough to reach the next cheaper stop), so reported totals reconcile
+exactly. The test suite verifies the optimiser against an independent
+brute-force solver on 300 random cases.
 
 **Assumptions** (also echoed in every API response): the vehicle starts
 with a full tank; `fuel_cost_usd` is money spent at en-route stops;
 detours are modelled as round-trip off-route distance (2 × perpendicular
 distance to the route polyline).
 
-## Performance (measured on this machine)
+## Benchmarks (saved responses in `samples/`)
 
-| Scenario | Time |
-|---|---|
-| Cold request (2 geocodes + OSRM + planning) | 1.9–4.3 s (network-bound) |
-| External calls cached, plan recomputed (1,300-mi route, 128 candidates) | ~0.7 s |
-| Full cache hit | ~0.02 s |
+| Route | Distance | Stops | Candidates | Optimal cost | Fill-up cost | Saved |
+|---|---:|---:|---:|---:|---:|---:|
+| Dallas → Chicago | 966.5 mi | 2 | 156 | $135.94 | $189.38 | $53.44 (28%) |
+| Seattle → Denver | 1,302.8 mi | 6 | 112 | $261.59 | $597.65 | $336.06 (56%) |
+| Atlanta → Dallas | 782.6 mi | 1 | 116 | $80.01 | $81.84 | $1.83 (2%) |
+| Los Angeles → Phoenix | 372.6 mi | 0 | 33 | $0.00 | $0.00 | — (one tank) |
+| New York → Boston | 213.5 mi | 0 | 36 | $0.00 | $0.00 | — (one tank) |
 
-The local pipeline (candidate projection + DP) runs in tens of
-milliseconds; cold latency is dominated by the two free public APIs.
+## Station data quality
+
+The supplied CSV has 8,151 rows with highway-exit addresses and no
+coordinates. `load_stations` turns it into a routable catalogue:
+
+1. **Dedupe** by OPIS Truckstop ID → 6,738 unique stations. Where an ID
+   appears with several prices (different racks), the lowest listed price
+   is kept.
+2. **Geocode offline**, best precision first; every station records which
+   tier it got:
+
+   | Precision tier | Stations | Source |
+   |---|---:|---|
+   | POI match | 2,277 | The truck stop itself in OpenStreetMap (Nominatim), accepted only within 25 miles of its city centroid |
+   | City centroid | 4,306 | GeoNames centroid of the named town — truck stops sit at interstate exits in/near town, typically within a few miles |
+   | Excluded | 155 | No reliable coordinates; stored without coordinates and excluded from routing rather than guessed |
+
+3. Result: **6,583 of 6,738 stations (97.7%) usable for routing**, each
+   carrying its geocode precision. Runtime requests never geocode
+   stations.
 
 ## Design decisions & limitations
 
 - **Free, keyless APIs only.** OSRM (routing) and Nominatim (geocoding)
-  public instances; both are used within their fair-use policies (valid
-  User-Agent, ≤1 req/s for Nominatim, aggressive caching, no bulk runtime
-  use). For production traffic, self-host OSRM/Nominatim or use a
-  commercial provider — the clients are isolated in
-  `fuelroute/services/routing.py` and `geocoding.py`.
+  public instances, used within their fair-use policies (valid
+  User-Agent, ≤1 req/s Nominatim throttle, aggressive caching, one retry
+  with backoff, no bulk runtime use). Upstream failures surface as `502`,
+  never as misleading client errors. For production traffic, self-host
+  OSRM/Nominatim or use a commercial provider — the clients are isolated
+  in `fuelroute/services/routing.py`, `geocoding.py` and `upstream.py`.
 - **Geocode precision.** Most stations use city centroids, so a station's
   detour can be off by a few miles (more in large metros). The corridor
-  parameter absorbs this; POI-level refinement via Nominatim improves
-  stations incrementally and `load_stations` picks up upgrades on re-run.
+  parameter absorbs this; POI-level refinement improves stations
+  incrementally and `load_stations` picks up upgrades on re-run.
 - **Detour model.** Perpendicular distance × 2 approximates the
   off-route drive; real exit-to-station road distance varies. A
-  production version would route station detours through OSRM for the
-  shortlisted stops.
+  production version would route detours through OSRM for the shortlisted
+  stops.
 - **Prices are static** (the supplied snapshot). The optimiser is
   price-source agnostic; a live feed would slot into `load_stations`.
 - **Single route, fastest path.** OSRM's fastest driving route is used;
@@ -185,9 +248,10 @@ milliseconds; cold latency is dominated by the two free public APIs.
 python manage.py test
 ```
 
-16 tests: optimiser hand-computed cases (including detour traps),
-optimality vs. brute force on 300 random cases, CSV dedupe/geocoding
-assignment, and API tests with OSRM/Nominatim mocked (no network needed).
+33 tests, fully offline (OSRM/Nominatim mocked): optimiser hand-computed
+cases including detour traps, optimality vs. brute force on 300 random
+cases, totals reconciliation, cache-hit identity, CSV dedupe/geocoding
+assignment, and API/upstream error paths (400/422/502).
 
 ## Project layout
 
@@ -197,16 +261,19 @@ fuelroute/
   models.py             Station catalogue
   views.py              /api/health/, /api/route-fuel/, /demo/
   serializers.py        request validation
+  exceptions.py         unified {"error": ...} envelope
   services/
-    geocoding.py        Nominatim client (cached)
+    planner.py          orchestration + response shaping
+    geocoding.py        Nominatim client (throttled, cached)
     routing.py          OSRM client (cached)
-    geometry.py         haversine + polyline projection
+    upstream.py         shared upstream HTTP + error handling
+    geometry.py         haversine + polyline projection (bbox prefilter)
     stations.py         grid index + corridor candidates
     optimizer.py        exact DP fuel-stop planner
-    planner.py          orchestration + response shaping
   management/commands/load_stations.py
   templates/fuelroute/demo.html
-  tests/                optimizer / loader / API tests
+  tests/                optimizer / loader / API / upstream tests
 data/                   supplied CSV + geocoding artefacts
 samples/                saved API responses for five routes
+docs/demo.png           demo screenshot
 ```

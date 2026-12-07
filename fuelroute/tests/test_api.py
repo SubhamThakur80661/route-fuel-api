@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from fuelroute.models import Station
 from fuelroute.services.geometry import RoutePolyline
+from fuelroute.services.upstream import UpstreamError
 
 # A straight 900-mile route along latitude 35 from lng -100 to -84.5.
 ROUTE_COORDS = [(35.0, -100.0 + i * 0.5) for i in range(32)]
@@ -31,6 +32,8 @@ def fake_geocode(text):
 
 class RouteFuelApiTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
         self.client = APIClient()
         # Station near route mile ~450 (lng -92.25), cheap; one at ~300 pricey.
         Station.objects.create(
@@ -48,6 +51,13 @@ class RouteFuelApiTests(TestCase):
         resp = self.client.get("/api/health/")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["stations_loaded"], 2)
+
+    def test_health_degraded_when_catalogue_empty(self):
+        Station.objects.all().delete()
+        resp = self.client.get("/api/health/")
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(resp.json()["status"], "degraded")
+        self.assertEqual(resp.json()["stations_loaded"], 0)
 
     @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
     @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
@@ -81,3 +91,80 @@ class RouteFuelApiTests(TestCase):
     def test_validation_error(self):
         resp = self.client.post("/api/route-fuel/", {"start": "X"}, format="json")
         self.assertEqual(resp.status_code, 400)
+        self.assertIn("error", resp.json())
+
+    @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
+    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    def test_cache_hit_rebuilds_identity(self, _route, _geo):
+        first = self.client.post(
+            "/api/route-fuel/",
+            {"start": "Start City", "finish": "Finish City"},
+            format="json",
+        )
+        self.assertEqual(first.json()["meta"]["cache"], "miss")
+        # Same coordinates via a different query string: cache hit, but
+        # start/finish must reflect THIS request, not the cached one.
+        def alias_geocode(text):
+            table = {
+                "Start City": (35.0, -100.0, "Start City, USA"),
+                "start city, usa": (35.0, -100.0, "Start City, USA"),
+                "Finish City": (35.0, -84.5, "Finish City, USA"),
+            }
+            return table[text]
+
+        with patch("fuelroute.services.planner.geocode_place",
+                   side_effect=alias_geocode):
+            second = self.client.post(
+                "/api/route-fuel/",
+                {"start": "start city, usa", "finish": "Finish City"},
+                format="json",
+            )
+        data = second.json()
+        self.assertEqual(data["meta"]["cache"], "hit")
+        self.assertEqual(data["start"]["query"], "start city, usa")
+        self.assertEqual(data["totals"], first.json()["totals"])
+        self.assertEqual(data["fuel_stops"], first.json()["fuel_stops"])
+
+    def test_totals_equal_sum_of_rounded_stop_costs(self):
+        with patch("fuelroute.services.planner.geocode_place",
+                   side_effect=fake_geocode), \
+             patch("fuelroute.services.planner.get_route",
+                   side_effect=fake_route):
+            resp = self.client.post(
+                "/api/route-fuel/",
+                {"start": "Start City", "finish": "Finish City"},
+                format="json",
+            )
+        data = resp.json()
+        self.assertAlmostEqual(
+            sum(s["cost_usd"] for s in data["fuel_stops"]),
+            data["totals"]["fuel_cost_usd"], places=2)
+        tank = data["parameters"]["tank_gallons"]
+        reconciled = (tank + data["totals"]["gallons_purchased"]
+                      - data["totals"]["gallons_consumed"])
+        self.assertAlmostEqual(
+            reconciled,
+            data["totals"]["fuel_remaining_on_arrival_gallons"], delta=0.05)
+
+    @patch("fuelroute.services.planner.geocode_place",
+           side_effect=UpstreamError("Geocoding service unavailable: boom"))
+    def test_upstream_geocode_error_returns_502(self, _geo):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "Start City", "finish": "Finish City"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 502)
+        self.assertIn("error", resp.json())
+
+    @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
+    @patch("fuelroute.services.planner.get_route",
+           side_effect=UpstreamError("Routing service unavailable: boom"))
+    def test_upstream_routing_error_returns_502(self, _route, _geo):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "Start City", "finish": "Finish City"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 502)
+        self.assertIn("error", resp.json())

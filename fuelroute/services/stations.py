@@ -9,10 +9,10 @@ import math
 import threading
 
 from ..models import Station
-from .geometry import haversine_miles
 from .optimizer import Candidate
 
 _CELL = 0.5  # degrees
+_MILES_PER_DEG = math.radians(1.0) * 3958.8  # ~69.09
 _lock = threading.Lock()
 _index = None
 _index_fingerprint = None
@@ -22,17 +22,31 @@ def _cell_key(lat, lng):
     return (math.floor(lat / _CELL), math.floor(lng / _CELL))
 
 
-def _build_index():
-    global _index, _index_fingerprint
+def _fingerprint():
     qs = Station.objects.filter(latitude__isnull=False, longitude__isnull=False)
-    fingerprint = (qs.count(), qs.order_by("-id").values_list("id", flat=True).first())
-    if _index is not None and fingerprint == _index_fingerprint:
-        return _index
+    return (qs.count(), qs.order_by("-id").values_list("id", flat=True).first())
+
+
+def _build_grid():
     grid = {}
+    qs = Station.objects.filter(latitude__isnull=False, longitude__isnull=False)
     for st in qs.iterator():
         grid.setdefault(_cell_key(st.latitude, st.longitude), []).append(st)
-    _index, _index_fingerprint = grid, fingerprint
     return grid
+
+
+def _get_index():
+    """Return the station grid, rebuilding outside the lock if stale."""
+    global _index, _index_fingerprint
+    fingerprint = _fingerprint()
+    if _index is not None and fingerprint == _index_fingerprint:
+        return _index
+    grid = _build_grid()  # expensive part runs without holding the lock
+    with _lock:
+        # Double-checked: another thread may have swapped in a fresh index.
+        if _index is None or fingerprint != _index_fingerprint:
+            _index, _index_fingerprint = grid, fingerprint
+        return _index
 
 
 def stations_near_route(polyline, corridor_miles):
@@ -42,17 +56,22 @@ def stations_near_route(polyline, corridor_miles):
     (2 x perpendicular distance). The corridor filter applies to the
     one-way perpendicular distance.
     """
-    with _lock:
-        grid = _build_index()
+    grid = _get_index()
 
-    # Collect stations from grid cells touched by the route (with a
-    # one-cell safety margin, which covers any corridor up to ~35 miles).
+    # Collect stations from grid cells touched by the route, with a
+    # safety margin sized from the corridor width: a station within the
+    # corridor can sit up to ceil(corridor / cell_miles) cells away from
+    # the nearest route vertex's cell (cell_miles uses the narrower
+    # longitude cell width at the route's highest latitude).
+    max_abs_lat = max(abs(lat) for lat, _lng in polyline.coords)
+    cell_miles = _CELL * _MILES_PER_DEG * math.cos(math.radians(max_abs_lat))
+    margin = int(math.ceil(corridor_miles / cell_miles)) + 1
     seen_ids = set()
     nearby = []
     for lat, lng in polyline.coords:
         cx, cy = _cell_key(lat, lng)
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
+        for dx in range(-margin, margin + 1):
+            for dy in range(-margin, margin + 1):
                 for st in grid.get((cx + dx, cy + dy), []):
                     if st.id not in seen_ids:
                         seen_ids.add(st.id)

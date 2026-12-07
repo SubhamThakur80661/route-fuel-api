@@ -140,7 +140,7 @@ def brute_force_cost(cands, total_miles, range_miles, mpg, step=0.25):
 
 
 class BruteForceComparison(unittest.TestCase):
-    def test_greedy_matches_brute_force_on_random_cases(self):
+    def test_optimizer_matches_brute_force_on_random_cases(self):
         rng = random.Random(20261206)
         checked = 0
         for trial in range(300):
@@ -156,9 +156,9 @@ class BruteForceComparison(unittest.TestCase):
             try:
                 plan = plan_fuel_stops(cands, total, 500.0, 10.0)
             except InfeasibleRoute:
-                self.assertIsNone(brute, f"trial {trial}: greedy infeasible, brute={brute}")
+                self.assertIsNone(brute, f"trial {trial}: optimizer infeasible, brute={brute}")
                 continue
-            self.assertIsNotNone(brute, f"trial {trial}: brute infeasible, greedy ok")
+            self.assertIsNotNone(brute, f"trial {trial}: brute infeasible, optimizer ok")
             # The optimizer DP (0.1-gal grid) must be at least as good as
             # the brute-force DP (0.25-gal grid, floored arrivals — an
             # upper bound on the true optimum), and within accumulated
@@ -173,6 +173,96 @@ class BruteForceComparison(unittest.TestCase):
                 self.assertGreater(s.gallons_bought, 0)
             checked += 1
         self.assertGreater(checked, 100)
+
+
+class TotalsReconciliation(unittest.TestCase):
+    """Simulated totals must reconcile exactly on every plan."""
+
+    def assert_reconciles(self, plan, range_miles=500.0, mpg=10.0):
+        tank = range_miles / mpg
+        self.assertAlmostEqual(
+            tank + plan.gallons_purchased - plan.gallons_consumed,
+            plan.arrival_fuel_gallons, places=6)
+        self.assertAlmostEqual(
+            sum(s.cost for s in plan.stops), plan.total_cost, places=6)
+        self.assertAlmostEqual(
+            sum(s.gallons_bought for s in plan.stops),
+            plan.gallons_purchased, places=6)
+        self.assertAlmostEqual(
+            plan.miles_driven / mpg, plan.gallons_consumed, places=6)
+        self.assertGreaterEqual(plan.arrival_fuel_gallons, -1e-9)
+        for s in plan.stops:
+            # Never overflow the tank at the pumps; never arrive dry there.
+            self.assertLessEqual(
+                s.arrival_fuel_gallons + s.gallons_bought, tank + 1e-9)
+            self.assertGreaterEqual(s.arrival_fuel_gallons, -1e-9)
+
+    def test_reconciles_on_hand_cases(self):
+        self.assert_reconciles(plan_fuel_stops([cand(450, 3.0)], 900))
+        self.assert_reconciles(
+            plan_fuel_stops([cand(300, 4.0), cand(600, 3.0)], 900))
+        self.assert_reconciles(
+            plan_fuel_stops([cand(450, 3.0, detour=20.0)], 900))
+        self.assert_reconciles(plan_fuel_stops([cand(200, 3.0)], 400))
+
+    def test_reconciles_on_random_cases(self):
+        rng = random.Random(777)
+        for _trial in range(200):
+            n = rng.randint(1, 8)
+            miles = sorted(rng.sample(range(60, 1600, 20), n))
+            cands = [
+                cand(m, round(rng.uniform(2.6, 5.5), 2),
+                     detour=rng.choice([0.0, 4.0, 10.0, 20.0]))
+                for m in miles
+            ]
+            total = miles[-1] + rng.choice([100, 200, 300])
+            try:
+                plan = plan_fuel_stops(cands, total, 500.0, 10.0)
+            except InfeasibleRoute:
+                continue
+            self.assert_reconciles(plan)
+
+
+class GridFloor(unittest.TestCase):
+    def test_mpg3_grid_never_exceeds_tank(self):
+        # mpg=3 -> tank 166.67 gal. A round()-based grid at 0.1-gal steps
+        # would top out at 166.7 gal (above capacity); the floored,
+        # scaled grid must keep every pump level within the tank.
+        plan = plan_fuel_stops([cand(450, 3.0)], 900, range_miles=500.0, mpg=3.0)
+        tank = 500.0 / 3.0
+        self.assertEqual(len(plan.stops), 1)
+        # Burn 150 gal to mile 450, buy 133.33 gal, arrive empty.
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 400.0 / 3.0, delta=1.0)
+        self.assertLessEqual(
+            plan.stops[0].arrival_fuel_gallons + plan.stops[0].gallons_bought,
+            tank + 1e-9)
+        self.assertAlmostEqual(
+            tank + plan.gallons_purchased - plan.gallons_consumed,
+            plan.arrival_fuel_gallons, places=6)
+
+    def test_mpg3_random_cases_stay_within_tank(self):
+        rng = random.Random(31337)
+        tank = 500.0 / 3.0
+        checked = 0
+        for _trial in range(100):
+            n = rng.randint(1, 6)
+            miles = sorted(rng.sample(range(60, 1400, 20), n))
+            cands = [
+                cand(m, round(rng.uniform(2.6, 5.5), 2),
+                     detour=rng.choice([0.0, 6.0, 15.0]))
+                for m in miles
+            ]
+            total = miles[-1] + rng.choice([100, 200, 300])
+            try:
+                plan = plan_fuel_stops(cands, total, 500.0, 3.0)
+            except InfeasibleRoute:
+                continue
+            for s in plan.stops:
+                self.assertLessEqual(
+                    s.arrival_fuel_gallons + s.gallons_bought, tank + 1e-9)
+            self.assertGreaterEqual(plan.arrival_fuel_gallons, -1e-9)
+            checked += 1
+        self.assertGreater(checked, 20)
 
 
 if __name__ == "__main__":

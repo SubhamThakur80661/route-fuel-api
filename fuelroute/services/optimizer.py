@@ -35,8 +35,10 @@ feasible arrival fuels f. Propagating to later nodes is a shifted
 element-wise minimum. With numpy this is O(n^2 * F) small vector ops —
 a few hundred candidates plan in well under a second.
 
-The optimal path (stops + purchase amounts) is recovered by backtracking
-stored predecessor pointers.
+The optimal stop sequence is recovered by backtracking stored predecessor
+pointers; purchase amounts are then derived by a backward pass over the
+required departure levels, and the plan is re-simulated continuously
+(exact leg burns) so reported totals reconcile exactly.
 """
 import math
 from dataclasses import dataclass, field
@@ -107,10 +109,11 @@ def _uncovered_segment(miles, detours, total_miles, range_miles):
     for i in range(dest + 1):
         if not reachable[i]:
             continue
-        j = i + 1
-        while j <= dest and leg(i, j) <= range_miles + 1e-9:
-            reachable[j] = True
-            j += 1
+        # leg(i, j) is not monotonic in j (detours vary), so scan every
+        # later node instead of breaking at the first unreachable one.
+        for j in range(i + 1, dest + 1):
+            if leg(i, j) <= range_miles + 1e-9:
+                reachable[j] = True
     last = max(i for i in range(dest + 1) if reachable[i])
     return nodes_mile[last], nodes_mile[last + 1]
 
@@ -123,8 +126,11 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
     Raises InfeasibleRoute if some segment has no reachable station.
     """
     tank = range_miles / mpg
-    step = FUEL_STEP_GALLONS
-    n_steps = int(round(tank / step))          # fuel grid: 0..n_steps
+    # Grid integrity: scale the step for large tanks so the grid stays
+    # ~500 steps, and floor the step count so the grid never exceeds the
+    # tank (round() could put the top grid point above tank capacity).
+    step = max(FUEL_STEP_GALLONS, tank / 500.0)
+    n_steps = int(math.floor(tank / step + 1e-9))  # fuel grid: 0..n_steps
     grid = np.arange(n_steps + 1) * step        # gallons at each grid index
     INF = np.inf
 
@@ -146,6 +152,9 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
     # depart_src[i][g] = arrival grid index at i that produced the best
     # departure with g gallons (== g for pass-through; < g-ish for a stop).
     depart_src = [np.full(n_steps + 1, -1, dtype=np.int64) for _ in range(dest + 1)]
+    # depart_bought[i][g] = True when the best departure with g gallons
+    # from node i involved buying fuel there (explicit stop flag).
+    depart_bought = [np.zeros(n_steps + 1, dtype=bool) for _ in range(dest + 1)]
 
     A[0][n_steps] = 0.0  # start with a full tank
 
@@ -157,6 +166,7 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
         # --- Departure costs from node i ---------------------------------
         depart = arrival.copy()                 # pass through: depart as arrived
         src = np.arange(n_steps + 1)            # pass-through source = itself
+        bought_flag = np.zeros(n_steps + 1, dtype=bool)
         if 1 <= i <= n:                         # station: stopping is an option
             c = cands[i - 1]
             detour_gal = c.detour_miles / mpg   # fuel burned on the round trip
@@ -195,7 +205,9 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
                 if cost < depart[g_idx] - 1e-12:
                     depart[g_idx] = cost
                     src[g_idx] = f_idx
+                    bought_flag[g_idx] = True
         depart_src[i] = src
+        depart_bought[i] = bought_flag
 
         # --- Propagate to later nodes ------------------------------------
         for j in range(i + 1, dest + 1):
@@ -221,37 +233,64 @@ def plan_fuel_stops(candidates, total_miles, range_miles=500.0, mpg=10.0):
                                   total_miles, range_miles)
         raise InfeasibleRoute(seg[0], seg[1], range_miles)
 
-    # --- Backtrack ---------------------------------------------------------
-    plan = FuelPlan()
+    # --- Backtrack: recover the chosen stop sequence -----------------------
     f_idx = int(np.argmin(A[dest]))
-    plan.arrival_fuel_gallons = float(grid[f_idx])
-    plan.total_cost = float(A[dest][f_idx])
+    dest_arr_idx = f_idx
     node = dest
-    stops_rev = []
-    miles_driven = total_miles
+    chosen_rev = []  # (node_index, arrival_grid_idx_at_node)
     while node > 0:
         prev = int(pred[node][f_idx])
         g_idx = int(pred_g[node][f_idx])
-        # Was the departure from prev a stop (buy) or a pass-through?
         src_idx = int(depart_src[prev][g_idx])
-        if 1 <= prev <= n and src_idx != g_idx:
-            c = cands[prev - 1]
-            detour_gal = c.detour_miles / mpg
-            bought = grid[g_idx] - grid[src_idx] + detour_gal
-            if bought > 1e-9:
-                stops_rev.append(
-                    PlannedStop(
-                        candidate=c,
-                        gallons_bought=float(bought),
-                        cost=float(bought * c.price),
-                        arrival_fuel_gallons=float(grid[src_idx] - detour_gal / 2),
-                    )
-                )
-                miles_driven += c.detour_miles
+        if 1 <= prev <= n and depart_bought[prev][g_idx]:
+            chosen_rev.append((prev, src_idx))
         node, f_idx = prev, src_idx
+    chosen = list(reversed(chosen_rev))  # [(node, arr_idx), ...] in travel order
 
-    plan.stops = list(reversed(stops_rev))
+    def _shift(from_node, to_node):
+        gap_gal = (node_mile[to_node] - node_mile[from_node]) / mpg
+        return int(math.ceil(gap_gal / step - 1e-9))
+
+    # --- Continuous purchase optimisation on the fixed stop sequence -----
+    # For a fixed sequence of stops the exact optimum is the classic
+    # look-ahead rule: at each stop buy only enough to reach the next
+    # cheaper stop (or the destination), capped by tank capacity. Leg
+    # burns include each stop's detour (half before the pumps, half
+    # after), so reported purchases and totals reconcile exactly:
+    # tank + purchased - consumed == arrival fuel.
+    plan = FuelPlan()
+    seq = [cands[node_i - 1] for node_i, _ in chosen]
+    fuel = tank
+    prev_mile = 0.0
+    miles_driven = total_miles
+    for i, c in enumerate(seq):
+        half_gal = c.detour_miles / (2.0 * mpg)
+        at_pumps = fuel - (c.mile - prev_mile) / mpg - half_gal
+        # Next cheaper stop (strictly), else the destination.
+        target_mile, target_half = total_miles, 0.0
+        for nxt in seq[i + 1:]:
+            if nxt.price < c.price:
+                target_mile = nxt.mile
+                target_half = nxt.detour_miles / (2.0 * mpg)
+                break
+        need_at_pumps = half_gal + (target_mile - c.mile) / mpg + target_half
+        bought = max(0.0, min(tank, need_at_pumps) - at_pumps)
+        plan.stops.append(
+            PlannedStop(
+                candidate=c,
+                gallons_bought=float(bought),
+                cost=float(bought * c.price),
+                arrival_fuel_gallons=float(at_pumps),
+            )
+        )
+        fuel = at_pumps + bought - half_gal
+        miles_driven += c.detour_miles
+        prev_mile = c.mile
+    fuel -= (total_miles - prev_mile) / mpg
+
+    plan.arrival_fuel_gallons = float(fuel)
     plan.gallons_purchased = sum(s.gallons_bought for s in plan.stops)
     plan.miles_driven = miles_driven
     plan.gallons_consumed = miles_driven / mpg
+    plan.total_cost = sum(s.cost for s in plan.stops)
     return plan

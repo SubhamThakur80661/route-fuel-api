@@ -2,9 +2,13 @@
 
 External calls per uncached request: ≤2 Nominatim geocodes + 1 OSRM route.
 Everything else is local (station index + optimiser), which is what keeps
-responses fast. Results are cached by rounded coordinates + parameters.
+responses fast. Only the route/stops/totals are cached (keyed by rounded
+coordinates + parameters); start/finish/parameters are rebuilt from the
+current request on every response, cache hit or not.
 """
+import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from django.core.cache import cache
 
@@ -13,8 +17,10 @@ from .optimizer import plan_fuel_stops
 from .routing import get_route
 from .stations import stations_near_route
 
+logger = logging.getLogger(__name__)
 
-def _stop_payload(stop, mpg):
+
+def _stop_payload(stop):
     c = stop.candidate
     return {
         "name": c.name,
@@ -36,27 +42,15 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
     """Build the full response payload for POST /api/route-fuel/."""
     started = time.perf_counter()
 
-    s_lat, s_lng, s_name = geocode_place(start_text)
-    f_lat, f_lng, f_name = geocode_place(finish_text)
+    # The two geocodes are independent; run them concurrently (the
+    # Nominatim throttle still spaces actual upstream calls).
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        start_future = pool.submit(geocode_place, start_text)
+        finish_future = pool.submit(geocode_place, finish_text)
+        s_lat, s_lng, s_name = start_future.result()
+        f_lat, f_lng, f_name = finish_future.result()
 
-    cache_key = (
-        f"plan:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
-        f"|r{range_miles}|m{mpg}|c{corridor_miles}"
-    )
-    cached = cache.get(cache_key)
-    if cached:
-        cached = dict(cached)
-        cached["meta"] = {**cached["meta"], "cache": "hit",
-                          "response_time_ms": round((time.perf_counter() - started) * 1000)}
-        return cached
-
-    polyline, geojson, distance_miles, duration_s = get_route(
-        (s_lat, s_lng), (f_lat, f_lng)
-    )
-    candidates = stations_near_route(polyline, corridor_miles)
-    plan = plan_fuel_stops(candidates, distance_miles, range_miles, mpg)
-
-    payload = {
+    identity = {
         "start": {"query": start_text, "resolved": s_name,
                   "latitude": s_lat, "longitude": s_lng},
         "finish": {"query": finish_text, "resolved": f_name,
@@ -69,6 +63,36 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
             "assumption": "Vehicle starts with a full tank; total cost is "
                           "money spent at en-route stops.",
         },
+    }
+
+    cache_key = (
+        f"plan:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
+        f"|r{range_miles}|m{mpg}|c{corridor_miles}"
+    )
+    cached = cache.get(cache_key)
+    if cached:
+        logger.info("plan cache hit for %s", cache_key)
+        return {
+            **identity,
+            "route": cached["route"],
+            "fuel_stops": cached["fuel_stops"],
+            "totals": cached["totals"],
+            "meta": {
+                "candidate_stations_considered":
+                    cached["meta"]["candidate_stations_considered"],
+                "cache": "hit",
+                "response_time_ms": round((time.perf_counter() - started) * 1000),
+            },
+        }
+
+    polyline, geojson, distance_miles, duration_s = get_route(
+        (s_lat, s_lng), (f_lat, f_lng)
+    )
+    candidates = stations_near_route(polyline, corridor_miles)
+    plan = plan_fuel_stops(candidates, distance_miles, range_miles, mpg)
+
+    stops_payload = [_stop_payload(s) for s in plan.stops]
+    computed = {
         "route": {
             "distance_miles": round(distance_miles, 1),
             "duration_hours": round(duration_s / 3600, 2),
@@ -76,20 +100,29 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
                         "properties": {"name": "driving route"},
                         "geometry": geojson},
         },
-        "fuel_stops": [_stop_payload(s, mpg) for s in plan.stops],
+        "fuel_stops": stops_payload,
         "totals": {
             "stops": len(plan.stops),
             "miles_driven_incl_detours": round(plan.miles_driven, 1),
-            "gallons_purchased": round(plan.gallons_purchased, 2),
+            "gallons_purchased": round(
+                sum(s["gallons_bought"] for s in stops_payload), 2),
             "gallons_consumed": round(plan.gallons_consumed, 2),
-            "fuel_cost_usd": round(plan.total_cost, 2),
-            "fuel_remaining_on_arrival_gallons": round(plan.arrival_fuel_gallons, 2),
+            # Total is exactly the sum of the rounded per-stop costs.
+            "fuel_cost_usd": round(sum(s["cost_usd"] for s in stops_payload), 2),
+            "fuel_remaining_on_arrival_gallons": round(
+                plan.arrival_fuel_gallons, 2),
         },
         "meta": {
             "candidate_stations_considered": len(candidates),
+        },
+    }
+    cache.set(cache_key, computed)
+    return {
+        **identity,
+        **computed,
+        "meta": {
+            **computed["meta"],
             "cache": "miss",
             "response_time_ms": round((time.perf_counter() - started) * 1000),
         },
     }
-    cache.set(cache_key, payload)
-    return payload

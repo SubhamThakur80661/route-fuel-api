@@ -71,6 +71,18 @@ class RoutePolyline:
         # Prefer OSRM's own distance (road-accurate) over our summed chords.
         self.total_miles = total_miles if total_miles else self.cumulative[-1]
         self._scale = self.total_miles / self.cumulative[-1] if self.cumulative[-1] else 1.0
+        # Per-segment bounding boxes for a cheap reject in project():
+        # (min_lat, max_lat, min_lng, max_lng, cos_of_max_abs_lat).
+        self._seg_bbox = []
+        for i in range(1, len(coords_latlng)):
+            a_lat, a_lng = coords_latlng[i - 1]
+            b_lat, b_lng = coords_latlng[i]
+            max_abs_lat = max(abs(a_lat), abs(b_lat))
+            self._seg_bbox.append((
+                min(a_lat, b_lat), max(a_lat, b_lat),
+                min(a_lng, b_lng), max(a_lng, b_lng),
+                math.cos(math.radians(max_abs_lat)),
+            ))
 
     def project(self, lat, lng):
         """Return (along_miles, detour_miles) for a point vs this route.
@@ -78,20 +90,45 @@ class RoutePolyline:
         along_miles is scaled so the polyline end equals the OSRM distance.
         """
         best_along, best_perp = 0.0, float("inf")
-        for i in range(1, len(self.coords)):
+        # Miles per degree of latitude is >= ~68.7 everywhere; using the
+        # minimum keeps the degree margins conservative (never rejects a
+        # segment that could beat best_perp).
+        miles_per_deg_lat = math.radians(1.0) * EARTH_RADIUS_MILES  # ~69.09
+        cos_point = math.cos(math.radians(abs(lat)))
+        n_seg = len(self.coords) - 1
+
+        # Seed pass: fully evaluate every 16th segment so the main scan
+        # starts with a tight best_perp and the bbox reject below can
+        # skip almost everything. Only the distance is seeded; the main
+        # scan still resolves ties to the earliest segment, exactly as
+        # an unseeded scan would.
+        if n_seg > 32:
+            for i in range(1, n_seg + 1, 16):
+                a_lat, a_lng = self.coords[i - 1]
+                b_lat, b_lng = self.coords[i]
+                _t, perp = project_onto_segment(lat, lng, a_lat, a_lng,
+                                                b_lat, b_lng)
+                if perp < best_perp:
+                    best_perp = perp
+
+        found = False
+        for i in range(1, n_seg + 1):
+            if best_perp != float("inf"):
+                min_lat, max_lat, min_lng, max_lng, cos_seg = self._seg_bbox[i - 1]
+                lat_margin = best_perp / 68.7
+                if lat < min_lat - lat_margin or lat > max_lat + lat_margin:
+                    continue
+                lng_margin = best_perp / (miles_per_deg_lat * min(cos_point, cos_seg))
+                if lng < min_lng - lng_margin or lng > max_lng + lng_margin:
+                    continue
             a_lat, a_lng = self.coords[i - 1]
             b_lat, b_lng = self.coords[i]
-            # Cheap reject: skip segments whose endpoints are both far away.
-            if (
-                haversine_miles(lat, lng, a_lat, a_lng) > best_perp + 60
-                and haversine_miles(lat, lng, b_lat, b_lng) > best_perp + 60
-            ):
-                continue
             t, perp = project_onto_segment(lat, lng, a_lat, a_lng, b_lat, b_lng)
-            if perp < best_perp:
+            if perp < best_perp or (perp == best_perp and not found):
                 seg_len = self.cumulative[i] - self.cumulative[i - 1]
                 best_along = (self.cumulative[i - 1] + t * seg_len) * self._scale
                 best_perp = perp
+                found = True
         return best_along, best_perp
 
 
