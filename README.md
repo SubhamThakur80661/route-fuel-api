@@ -30,13 +30,19 @@ Measured against the fill-up-at-every-stop baseline on the same stops:
 | Route | Optimal plan | Fill up everywhere | Saved |
 |---|---:|---:|---:|
 | Seattle → Denver (1,302.8 mi, 6 stops) | $261.59 | $597.65 | **$336.06 (56%)** |
-| Dallas → Chicago (966.5 mi, 2 stops) | $135.94 | $189.38 | **$53.44 (28%)** |
+| Dallas → Chicago (966.5 mi, 3 stops) | $137.13 | $151.28 | **$14.15 (9%)** |
 | Atlanta → Dallas (782.6 mi, 1 stop) | $80.01 | $81.84 | $1.83 (2%) |
 
-The Dallas plan shows the mechanism: it buys 16.33 gal at Hooks, TX
-($2.8173/gal), arrives at Marion, IL with 1.05 gal left, and buys exactly
-the 30.70 gal needed to reach Chicago — no gallon is bought at a higher
-price than necessary, and no detour is taken unless it pays for itself.
+The Dallas plan shows the mechanism at gallon scale. It fills up at
+Hooks, TX ($2.8173/gal, the cheapest fuel on the route), then stops
+again just 15 miles later at Texarkana, TX ($2.8573/gal) to buy a
+1.56-gallon splash — Texarkana is cheaper than the next stop, Steele,
+MO ($2.9757/gal), so the plan tops the tank right up there and buys
+29.12 gal at Steele instead of ~30.6. Every gallon is bought at the
+cheapest station that can supply it, and no detour is taken unless it
+pays for itself. On Seattle → Denver the same logic arrives at three
+stops with essentially zero gallons in the tank — arriving empty by
+design, because carrying fuel bought at a higher price is waste.
 
 ## Quick start
 
@@ -93,20 +99,30 @@ Response for Dallas → Chicago (route geometry abridged; full body in
      "latitude": 33.46623, "longitude": -94.28853, "mile_marker": 162.8,
      "detour_miles_round_trip": 1.14, "price_per_gallon": 2.8173,
      "gallons_bought": 16.33, "cost_usd": 46.02, "fuel_on_arrival_gallons": 33.67},
-    {"name": "HUCKS FOOD & FUEL #379", "city": "Marion", "state": "IL", "opis_id": "69861",
-     "latitude": 37.73061, "longitude": -88.93313, "mile_marker": 650.3,
-     "detour_miles_round_trip": 2.75, "price_per_gallon": 2.929,
-     "gallons_bought": 30.7, "cost_usd": 89.92, "fuel_on_arrival_gallons": 1.05}
+    {"name": "RACETRAC #2641", "city": "Texarkana", "state": "TX", "opis_id": "73074",
+     "latitude": 33.4733, "longitude": -94.043683, "mile_marker": 177.6,
+     "detour_miles_round_trip": 0.43, "price_per_gallon": 2.8573,
+     "gallons_bought": 1.56, "cost_usd": 4.45, "fuel_on_arrival_gallons": 48.44},
+    {"name": "DEERFIELD TRAVEL CENTER", "city": "Steele", "state": "MO", "opis_id": "66643",
+     "latitude": 36.08396, "longitude": -89.82925, "mile_marker": 515.1,
+     "detour_miles_round_trip": 2.12, "price_per_gallon": 2.9757,
+     "gallons_bought": 29.12, "cost_usd": 86.66, "fuel_on_arrival_gallons": 16.12}
   ],
-  "totals": {"stops": 2, "miles_driven_incl_detours": 970.3, "gallons_purchased": 47.03,
-             "gallons_consumed": 97.03, "fuel_cost_usd": 135.94,
+  "totals": {"stops": 3, "miles_driven_incl_detours": 970.1, "gallons_purchased": 47.01,
+             "gallons_consumed": 97.01, "fuel_cost_usd": 137.13,
              "fuel_remaining_on_arrival_gallons": 0.0},
-  "meta": {"candidate_stations_considered": 156, "cache": "miss", "response_time_ms": 3462}
+  "meta": {"candidate_stations_considered": 156, "cache": "miss",
+           "external_calls": {"geocodes": 2, "routes": 1},
+           "price_source": "OPIS dataset supplied with the assignment (observation date and fuel type not specified; treated as USD/gallon)",
+           "response_time_ms": 3326}
 }
 ```
 
-Totals reconcile exactly: starting tank (50.0) + purchased (47.03) −
-consumed (97.03) = fuel remaining on arrival (0.0).
+Totals reconcile exactly: starting tank (50.0) + purchased (47.01) −
+consumed (97.01) = fuel remaining on arrival (0.0). `meta` also reports
+the external calls actually made and discloses the price source, so the
+"one routing call" claim and the price provenance are checkable in every
+response.
 
 ### Errors
 
@@ -115,6 +131,8 @@ All errors use a unified `{"error": ...}` envelope:
 | Status | Meaning | Example |
 |---|---|---|
 | `400` | Unresolvable place or invalid parameters | `{"error": "range_miles: Ensure this value is greater than or equal to 50."}` |
+| `400` | Start and finish resolve to the same location | `{"error": "Start and finish are the same location."}` |
+| `400` | Raw coordinates outside the USA (assignment scope is US routes) | `{"error": "Coordinates '51.5074,-0.1278' are outside the USA; this service only plans routes within the USA."}` |
 | `422` | Unroutable pair, or a route segment with no station reachable within one tank — the uncovered segment is named | see below |
 | `502` | Upstream map service (Nominatim/OSRM) unavailable or returned malformed data | `{"error": "Geocoding service unavailable: ..."}` |
 
@@ -129,7 +147,7 @@ Real `422` body (Dallas → Chicago with `range_miles: 50`):
 ### `GET /api/health/`
 
 ```json
-{"status": "ok", "stations_loaded": 6738, "stations_geocoded": 6583}
+{"status": "ok", "stations_loaded": 6626, "stations_geocoded": 6583}
 ```
 
 ### `GET /demo/`
@@ -147,7 +165,7 @@ flowchart LR
     C --> D[Grid index + projection: 6,583 stations → ~150 candidates]
     D --> E[Exact DP optimiser incl. detour fuel]
     E --> F[GeoJSON route + stops + totals + meta]
-    G[(OPIS CSV · 8,151 rows)] --> H[load_stations: dedupe + offline geocode]
+    G[(OPIS CSV · 8,151 rows)] --> H[load_stations: US filter + mean-price dedupe + offline geocode]
     H --> D
 ```
 
@@ -191,7 +209,7 @@ distance to the route polyline).
 
 | Route | Distance | Stops | Candidates | Optimal cost | Fill-up cost | Saved |
 |---|---:|---:|---:|---:|---:|---:|
-| Dallas → Chicago | 966.5 mi | 2 | 156 | $135.94 | $189.38 | $53.44 (28%) |
+| Dallas → Chicago | 966.5 mi | 3 | 156 | $137.13 | $151.28 | $14.15 (9%) |
 | Seattle → Denver | 1,302.8 mi | 6 | 112 | $261.59 | $597.65 | $336.06 (56%) |
 | Atlanta → Dallas | 782.6 mi | 1 | 116 | $80.01 | $81.84 | $1.83 (2%) |
 | Los Angeles → Phoenix | 372.6 mi | 0 | 33 | $0.00 | $0.00 | — (one tank) |
@@ -200,22 +218,40 @@ distance to the route polyline).
 ## Station data quality
 
 The supplied CSV has 8,151 rows with highway-exit addresses and no
-coordinates. `load_stations` turns it into a routable catalogue:
+coordinates — and it is not all usable as-is. `load_stations` validates
+and cleans it into a routable catalogue, printing an import report so
+every dropped row is accounted for:
 
-1. **Dedupe** by OPIS Truckstop ID → 6,738 unique stations. Where an ID
-   appears with several prices (different racks), the lowest listed price
-   is kept.
-2. **Geocode offline**, best precision first; every station records which
-   tier it got:
+| Import step | Rows / stations |
+|---|---:|
+| Rows read | 8,151 |
+| Exact duplicate rows dropped | 26 |
+| Non-US (Canadian) rows excluded — assignment scope is US routes | 620 |
+| US rows remaining | 7,505 |
+| Unique US stations (by OPIS Truckstop ID) | 6,626 |
+| OPIS IDs with multiple price observations | 567 (487 with conflicting prices) |
+| Stations loaded | 6,626 |
+
+1. **Filter to the USA.** 620 rows are Canadian stations (AB/BC/MB/NB/
+   NS/ON/QC/SK/YT); the assignment plans routes within the USA, so they
+   are excluded rather than silently offered as stops.
+2. **Dedupe by OPIS ID, averaging prices.** 567 IDs appear with several
+   price observations (different racks, or repeated observations) and
+   487 of those disagree. Keeping the minimum would systematically
+   understate trip cost, so the station price is the **mean of its
+   observations** — a documented, unbiased choice rather than a
+   flattering one.
+3. **Geocode offline**, best precision first; every station records
+   which tier it got:
 
    | Precision tier | Stations | Source |
    |---|---:|---|
    | POI match | 2,277 | The truck stop itself in OpenStreetMap (Nominatim), accepted only within 25 miles of its city centroid |
    | City centroid | 4,306 | GeoNames centroid of the named town — truck stops sit at interstate exits in/near town, typically within a few miles |
-   | Excluded | 155 | No reliable coordinates; stored without coordinates and excluded from routing rather than guessed |
+   | Excluded | 43 | No reliable coordinates; stored without coordinates and excluded from routing rather than guessed |
 
-3. Result: **6,583 of 6,738 stations (97.7%) usable for routing**, each
-   carrying its geocode precision. Runtime requests never geocode
+4. Result: **6,583 of 6,626 US stations (99.4%) usable for routing**,
+   each carrying its geocode precision. Runtime requests never geocode
    stations.
 
 ## Design decisions & limitations
@@ -231,15 +267,21 @@ coordinates. `load_stations` turns it into a routable catalogue:
   detour can be off by a few miles (more in large metros). The corridor
   parameter absorbs this; POI-level refinement improves stations
   incrementally and `load_stations` picks up upgrades on re-run.
-- **Detour model.** Perpendicular distance × 2 approximates the
-  off-route drive; real exit-to-station road distance varies. A
-  production version would route detours through OSRM for the shortlisted
-  stops.
-- **Prices are static** (the supplied snapshot). The optimiser is
-  price-source agnostic; a live feed would slot into `load_stations`.
+- **Detour model.** Detours are straight-line corridor estimates
+  (perpendicular distance × 2), not per-station road routing; real
+  exit-to-station road distance varies. A production version would
+  route detours through OSRM for the shortlisted stops.
+- **Prices are the supplied OPIS snapshot, not live prices.** The
+  source file does not state an observation date or fuel type; values
+  are treated as USD per gallon, and duplicate observations are
+  averaged (see Station data quality). The optimiser is price-source
+  agnostic; a live feed would slot into `load_stations`.
+- **Coverage is the 48 contiguous states** present in the dataset — it
+  contains no AK/HI/DC records, so routes there return the 422
+  uncovered-segment error rather than a plan.
 - **Single route, fastest path.** OSRM's fastest driving route is used;
   alternative routes are out of scope.
-- SQLite + in-memory index suit this scale (6.7k stations); PostGIS would
+- SQLite + in-memory index suit this scale (6.6k stations); PostGIS would
   be the production upgrade path.
 
 ## Tests
@@ -248,10 +290,12 @@ coordinates. `load_stations` turns it into a routable catalogue:
 python manage.py test
 ```
 
-33 tests, fully offline (OSRM/Nominatim mocked): optimiser hand-computed
+43 tests, fully offline (OSRM/Nominatim mocked): optimiser hand-computed
 cases including detour traps, optimality vs. brute force on 300 random
-cases, totals reconciliation, cache-hit identity, CSV dedupe/geocoding
-assignment, and API/upstream error paths (400/422/502).
+cases, totals reconciliation, cache-hit identity, import validation
+(US filtering, duplicate-price averaging, geocoding assignment), and
+API/upstream error paths (400/422/502, including same-location and
+outside-USA rejections).
 
 ## Project layout
 

@@ -146,6 +146,75 @@ class RouteFuelApiTests(TestCase):
             reconciled,
             data["totals"]["fuel_remaining_on_arrival_gallons"], delta=0.05)
 
+    def test_non_us_coordinates_return_400(self):
+        # London coordinates: valid lat,lng but outside the USA.
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "51.5074,-0.1278", "finish": "35.0,-100.0"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("outside the USA", resp.json()["error"])
+
+    def test_same_start_and_finish_return_400(self):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "35.0,-100.0", "finish": "35.0,-100.0"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["error"],
+                         "Start and finish are the same location.")
+
+    def test_start_finish_within_a_mile_return_400(self):
+        # ~0.07 miles apart: still the same location for trip purposes.
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "35.0,-100.0", "finish": "35.001,-100.0"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["error"],
+                         "Start and finish are the same location.")
+
+    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    def test_coordinate_input_makes_no_geocode_calls(self, _route):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "35.0,-100.0", "finish": "35.0,-84.5"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["meta"]["external_calls"],
+                         {"geocodes": 0, "routes": 1})
+
+    @patch("fuelroute.services.planner.geocode_place", side_effect=fake_geocode)
+    @patch("fuelroute.services.planner.get_route", side_effect=fake_route)
+    def test_meta_external_calls_and_price_source(self, _route, _geo):
+        resp = self.client.post(
+            "/api/route-fuel/",
+            {"start": "Start City", "finish": "Finish City"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        meta = resp.json()["meta"]
+        self.assertEqual(meta["external_calls"], {"geocodes": 2, "routes": 1})
+        self.assertEqual(
+            meta["price_source"],
+            "OPIS dataset supplied with the assignment (observation date "
+            "and fuel type not specified; treated as USD/gallon)")
+
+        # Plan cache hit: no route call is made for the repeat request.
+        second = self.client.post(
+            "/api/route-fuel/",
+            {"start": "Start City", "finish": "Finish City"},
+            format="json",
+        )
+        meta2 = second.json()["meta"]
+        self.assertEqual(meta2["cache"], "hit")
+        self.assertEqual(meta2["external_calls"]["routes"], 0)
+        self.assertEqual(meta2["price_source"], meta["price_source"])
+
     @patch("fuelroute.services.planner.geocode_place",
            side_effect=UpstreamError("Geocoding service unavailable: boom"))
     def test_upstream_geocode_error_returns_502(self, _geo):

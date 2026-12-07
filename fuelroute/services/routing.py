@@ -21,6 +21,12 @@ class RoutingError(Exception):
     """Raised when OSRM cannot produce a route (HTTP 422)."""
 
 
+def route_cache_key(start_latlng, finish_latlng):
+    """Cache key for a route lookup (planner uses it to count calls)."""
+    (s_lat, s_lng), (f_lat, f_lng) = start_latlng, finish_latlng
+    return f"osrm:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
+
+
 def get_route(start_latlng, finish_latlng):
     """Return (RoutePolyline, geojson_linestring, distance_miles, duration_s).
 
@@ -28,7 +34,7 @@ def get_route(start_latlng, finish_latlng):
     UpstreamError if the routing service is unavailable or malformed.
     """
     (s_lat, s_lng), (f_lat, f_lng) = start_latlng, finish_latlng
-    key = f"osrm:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
+    key = route_cache_key(start_latlng, finish_latlng)
     cached = cache.get(key)
     if cached:
         logger.debug("route cache hit for %s", key)

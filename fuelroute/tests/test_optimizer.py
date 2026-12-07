@@ -29,6 +29,18 @@ class HandComputedCases(unittest.TestCase):
         # 50 gal start - 40 gal burned = 10 gal left.
         self.assertAlmostEqual(plan.arrival_fuel_gallons, 10.0)
 
+    def test_exact_range_route_needs_no_stop(self):
+        # A route of exactly one tank range (500 mi) is drivable on the
+        # starting tank alone: no stop, arrive with 0 gallons.
+        plan = plan_fuel_stops([cand(250, 3.0)], total_miles=500)
+        self.assertEqual(plan.stops, [])
+        self.assertEqual(plan.total_cost, 0.0)
+        self.assertAlmostEqual(plan.arrival_fuel_gallons, 0.0)
+        # Same with no candidate stations at all.
+        plan = plan_fuel_stops([], total_miles=500)
+        self.assertEqual(plan.stops, [])
+        self.assertAlmostEqual(plan.arrival_fuel_gallons, 0.0)
+
     def test_single_stop_buys_exactly_enough(self):
         # Start full (50 gal): reach mile 450 with 5 gal left, buy 40 gal
         # to cover the remaining 450 miles, arrive empty.

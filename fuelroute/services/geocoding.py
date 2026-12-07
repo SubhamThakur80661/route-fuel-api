@@ -22,6 +22,11 @@ logger = logging.getLogger(__name__)
 
 _COORD_RE = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
 
+# Loose bounding box for the USA (covers AK/HI/PR): raw "lat,lng" input
+# outside it is rejected, since the assignment scope is US routes only.
+US_BBOX_LAT = (15.0, 72.0)
+US_BBOX_LNG = (-180.0, -60.0)
+
 _throttle_lock = threading.Lock()
 _last_call_at = 0.0
 _MIN_INTERVAL_S = 1.0
@@ -52,6 +57,22 @@ def parse_coordinates(text):
     return None
 
 
+def _in_us_bbox(lat, lng):
+    return US_BBOX_LAT[0] <= lat <= US_BBOX_LAT[1] and \
+        US_BBOX_LNG[0] <= lng <= US_BBOX_LNG[1]
+
+
+def geocode_cache_key(text):
+    """Cache key for a place-name lookup.
+
+    Returns None for raw 'lat,lng' input, which never calls upstream —
+    the planner uses this to count actual external geocode calls.
+    """
+    if _COORD_RE.match(text or ""):
+        return None
+    return f"geocode:{text.strip().lower()}"
+
+
 def geocode_place(text):
     """Resolve a place name (or 'lat,lng') to (lat, lng, display_name).
 
@@ -61,9 +82,21 @@ def geocode_place(text):
     """
     coords = parse_coordinates(text)
     if coords:
+        if not _in_us_bbox(*coords):
+            raise GeocodeError(
+                f"Coordinates '{text.strip()}' are outside the USA; "
+                "this service only plans routes within the USA."
+            )
         return coords[0], coords[1], f"{coords[0]}, {coords[1]}"
+    if _COORD_RE.match(text or ""):
+        # 'lat,lng'-shaped but not a valid earth coordinate pair, so it
+        # cannot be inside the US bounding box either.
+        raise GeocodeError(
+            f"Coordinates '{text.strip()}' are outside the USA; "
+            "this service only plans routes within the USA."
+        )
 
-    key = f"geocode:{text.strip().lower()}"
+    key = geocode_cache_key(text)
     cached = cache.get(key)
     if cached:
         logger.debug("geocode cache hit for %r", text)

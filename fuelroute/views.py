@@ -7,7 +7,7 @@ from .models import Station
 from .serializers import RouteFuelRequestSerializer
 from .services.geocoding import GeocodeError
 from .services.optimizer import InfeasibleRoute
-from .services.planner import plan_trip
+from .services.planner import SameLocationError, plan_trip
 from .services.routing import RoutingError
 from .services.upstream import UpstreamError
 
@@ -44,6 +44,8 @@ def route_fuel(request):
             data["range_miles"], data["mpg"], data["corridor_miles"],
         )
     except GeocodeError as exc:
+        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except SameLocationError as exc:
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     except UpstreamError as exc:
         return Response({"error": str(exc)},

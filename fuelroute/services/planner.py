@@ -12,12 +12,39 @@ from concurrent.futures import ThreadPoolExecutor
 
 from django.core.cache import cache
 
-from .geocoding import geocode_place
+from .geocoding import geocode_cache_key, geocode_place
+from .geometry import haversine_miles
 from .optimizer import plan_fuel_stops
-from .routing import get_route
+from .routing import get_route, route_cache_key
 from .stations import stations_near_route
 
 logger = logging.getLogger(__name__)
+
+PRICE_SOURCE = (
+    "OPIS dataset supplied with the assignment (observation date and "
+    "fuel type not specified; treated as USD/gallon)"
+)
+
+# Start/finish resolving closer than this are the same trip endpoint.
+SAME_LOCATION_MILES = 1.0
+
+
+class SameLocationError(Exception):
+    """Raised when start and finish are the same place (HTTP 400)."""
+
+
+def _count_geocode_calls(texts):
+    """Upstream geocode calls these texts will make (0 for cached/coords).
+
+    Counted from cache state before the lookups run: raw coordinates
+    never call upstream, and a cached place name costs no call.
+    """
+    keys = set()
+    for text in texts:
+        key = geocode_cache_key(text)
+        if key is not None and cache.get(key) is None:
+            keys.add(key)
+    return len(keys)
 
 
 def _stop_payload(stop):
@@ -34,13 +61,14 @@ def _stop_payload(stop):
         "price_per_gallon": round(c.price, 4),
         "gallons_bought": round(stop.gallons_bought, 2),
         "cost_usd": round(stop.cost, 2),
-        "fuel_on_arrival_gallons": round(stop.arrival_fuel_gallons, 2),
+        "fuel_on_arrival_gallons": round(stop.arrival_fuel_gallons, 2) + 0.0,
     }
 
 
 def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
     """Build the full response payload for POST /api/route-fuel/."""
     started = time.perf_counter()
+    geocode_calls = _count_geocode_calls([start_text, finish_text])
 
     # The two geocodes are independent; run them concurrently (the
     # Nominatim throttle still spaces actual upstream calls).
@@ -49,6 +77,9 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
         finish_future = pool.submit(geocode_place, finish_text)
         s_lat, s_lng, s_name = start_future.result()
         f_lat, f_lng, f_name = finish_future.result()
+
+    if haversine_miles(s_lat, s_lng, f_lat, f_lng) <= SAME_LOCATION_MILES:
+        raise SameLocationError("Start and finish are the same location.")
 
     identity = {
         "start": {"query": start_text, "resolved": s_name,
@@ -81,10 +112,14 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
                 "candidate_stations_considered":
                     cached["meta"]["candidate_stations_considered"],
                 "cache": "hit",
+                "external_calls": {"geocodes": geocode_calls, "routes": 0},
+                "price_source": PRICE_SOURCE,
                 "response_time_ms": round((time.perf_counter() - started) * 1000),
             },
         }
 
+    route_calls = 0 if cache.get(
+        route_cache_key((s_lat, s_lng), (f_lat, f_lng))) is not None else 1
     polyline, geojson, distance_miles, duration_s = get_route(
         (s_lat, s_lng), (f_lat, f_lng)
     )
@@ -110,7 +145,7 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
             # Total is exactly the sum of the rounded per-stop costs.
             "fuel_cost_usd": round(sum(s["cost_usd"] for s in stops_payload), 2),
             "fuel_remaining_on_arrival_gallons": round(
-                plan.arrival_fuel_gallons, 2),
+                plan.arrival_fuel_gallons, 2) + 0.0,
         },
         "meta": {
             "candidate_stations_considered": len(candidates),
@@ -123,6 +158,8 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles):
         "meta": {
             **computed["meta"],
             "cache": "miss",
+            "external_calls": {"geocodes": geocode_calls, "routes": route_calls},
+            "price_source": PRICE_SOURCE,
             "response_time_ms": round((time.perf_counter() - started) * 1000),
         },
     }

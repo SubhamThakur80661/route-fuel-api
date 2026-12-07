@@ -1,4 +1,4 @@
-"""CSV loading: dedupe by OPIS ID, lowest price wins, coordinate assignment."""
+"""CSV loading: US filter, exact-dup removal, mean price, coordinates."""
 import csv
 import tempfile
 import unittest
@@ -8,6 +8,7 @@ from pathlib import Path
 from fuelroute.management.commands.load_stations import (
     assign_coordinates,
     load_csv_stations,
+    parse_csv_stations,
 )
 from fuelroute.models import Station
 
@@ -27,15 +28,70 @@ def write_csv(rows):
 
 
 class LoaderTests(unittest.TestCase):
-    def test_dedupes_by_opis_keeping_lowest_price(self):
+    def test_mean_price_for_multiple_observations(self):
+        # Two price observations for OPIS 20 (3.899, 3.799): the station
+        # price is their mean, 3.8490 — not the minimum.
         path = write_csv([
             ["20", "PILOT TRAVEL CENTER #1243", "I-8, EXIT 119", "Gila Bend", "AZ", "930", "3.899"],
             ["20", "PILOT #1243", "I-8, EXIT 119", "Gila Bend", "AZ", "930", "3.799"],
             ["7", "WOODSHED OF BIG CABIN", "I-44, EXIT 283", "Big Cabin", "OK", "307", "3.007"],
         ])
-        stations = load_csv_stations(path)
+        stations, stats = parse_csv_stations(path)
         self.assertEqual(len(stations), 2)
-        self.assertEqual(stations["20"]["price"], Decimal("3.799"))
+        self.assertEqual(stations["20"]["price"], Decimal("3.8490"))
+        self.assertEqual(stations["7"]["price"], Decimal("3.0070"))
+        self.assertEqual(stats["ids_multiple_observations"], 1)
+        self.assertEqual(stats["ids_price_conflicts"], 1)
+        # Descriptive fields come from the first observation seen.
+        self.assertEqual(stations["20"]["name"], "PILOT TRAVEL CENTER #1243")
+
+    def test_mean_price_rounded_to_4dp(self):
+        path = write_csv([
+            ["5", "A", "Addr", "Town", "TX", "1", "3.11111"],
+            ["5", "A", "Addr", "Town", "TX", "1", "3.22222"],
+            ["5", "A", "Addr", "Town", "TX", "1", "3.33333"],
+        ])
+        stations = load_csv_stations(path)
+        # Mean of 3.11111, 3.22222, 3.33333 is 3.22222 -> 3.2222 at 4 dp.
+        self.assertEqual(stations["5"]["price"], Decimal("3.2222"))
+
+    def test_filters_non_us_rows(self):
+        path = write_csv([
+            ["1", "US STOP", "Addr", "Dallas", "TX", "1", "3.000"],
+            ["2", "ONTARIO STOP", "Addr", "Toronto", "ON", "1", "4.000"],
+            ["3", "ALBERTA STOP", "Addr", "Calgary", "AB", "1", "4.100"],
+            ["4", "CALIFORNIA STOP", "Addr", "Fresno", "CA", "1", "3.500"],
+            ["5", "DC STOP", "Addr", "Washington", "DC", "1", "3.600"],
+        ])
+        stations, stats = parse_csv_stations(path)
+        # Canadian provinces (ON/AB) are excluded; CA = California stays.
+        self.assertEqual(sorted(stations), ["1", "4", "5"])
+        self.assertEqual(stats["rows_read"], 5)
+        self.assertEqual(stats["non_us_excluded"], 2)
+        self.assertEqual(stats["us_rows_kept"], 3)
+        self.assertEqual(stats["unique_stations"], 3)
+
+    def test_exact_duplicates_dropped_and_not_double_counted(self):
+        path = write_csv([
+            ["9", "STOP", "Addr", "Town", "OK", "7", "3.000"],
+            ["9", "STOP", "Addr", "Town", "OK", "7", "3.000"],
+            ["9", "STOP", "Addr", "Town", "OK", "7", "4.000"],
+        ])
+        stations, stats = parse_csv_stations(path)
+        self.assertEqual(stats["exact_duplicates_dropped"], 1)
+        self.assertEqual(stats["us_rows_kept"], 2)
+        # Mean over distinct observations (3.000, 4.000), not (3, 3, 4).
+        self.assertEqual(stations["9"]["price"], Decimal("3.5000"))
+
+    def test_whitespace_stripped(self):
+        path = write_csv([
+            ["3", "  PILOT #1  ", "  I-8 EXIT 119 ", " Gila Bend", " AZ ", "930", "3.899"],
+        ])
+        stations = load_csv_stations(path)
+        self.assertEqual(stations["3"]["name"], "PILOT #1")
+        self.assertEqual(stations["3"]["address"], "I-8 EXIT 119")
+        self.assertEqual(stations["3"]["city"], "Gila Bend")
+        self.assertEqual(stations["3"]["state"], "AZ")
 
     def test_coordinate_assignment_priority_and_counts(self):
         stations = {
