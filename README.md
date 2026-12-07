@@ -53,16 +53,16 @@ Response (abridged — full example in `samples/dallas-chicago.json`):
              "latitude": 41.8755616, "longitude": -87.6244212},
   "parameters": {"range_miles": 500, "mpg": 10, "corridor_miles": 5, "tank_gallons": 50.0,
                  "assumption": "Vehicle starts with a full tank; total cost is money spent at en-route stops."},
-  "route": {"distance_miles": 966.5, "duration_hours": 13.85,
+  "route": {"distance_miles": 966.5, "duration_hours": 17.02,
             "geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": ["..."]}}},
   "fuel_stops": [
     {"name": "EXTRA MILE TRUCK STOP", "city": "Hooks", "state": "TX", "mile_marker": 162.8,
      "detour_miles_round_trip": 1.14, "price_per_gallon": 2.8173,
      "gallons_bought": 16.31, "cost_usd": 45.96}
   ],
-  "totals": {"stops": 2, "miles_driven_incl_detours": 970.4, "gallons_purchased": 47.19,
-             "gallons_consumed": 97.04, "fuel_cost_usd": 136.39},
-  "meta": {"candidate_stations_considered": 158, "cache": "miss", "response_time_ms": 4380}
+  "totals": {"stops": 2, "miles_driven_incl_detours": 970.3, "gallons_purchased": 47.19,
+             "gallons_consumed": 97.03, "fuel_cost_usd": 136.39},
+  "meta": {"candidate_stations_considered": 156, "cache": "miss", "response_time_ms": 4380}
 }
 ```
 
