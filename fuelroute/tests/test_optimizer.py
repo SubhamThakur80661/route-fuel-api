@@ -1,0 +1,179 @@
+"""Optimizer tests: hand-computed cases + brute-force optimality checks."""
+import random
+import unittest
+
+from fuelroute.services.optimizer import (
+    Candidate,
+    InfeasibleRoute,
+    plan_fuel_stops,
+)
+
+
+def cand(mile, price, detour=0.0, name=None):
+    return Candidate(
+        station_id=name or f"s{mile}",
+        name=name or f"Station {mile}",
+        city="Testville",
+        state="TS",
+        price=price,
+        mile=mile,
+        detour_miles=detour,
+    )
+
+
+class HandComputedCases(unittest.TestCase):
+    def test_no_stop_needed_within_one_tank(self):
+        plan = plan_fuel_stops([cand(200, 3.0)], total_miles=400)
+        self.assertEqual(plan.stops, [])
+        self.assertEqual(plan.total_cost, 0.0)
+        # 50 gal start - 40 gal burned = 10 gal left.
+        self.assertAlmostEqual(plan.arrival_fuel_gallons, 10.0)
+
+    def test_single_stop_buys_exactly_enough(self):
+        # Start full (50 gal): reach mile 450 with 5 gal left, buy 40 gal
+        # to cover the remaining 450 miles, arrive empty.
+        plan = plan_fuel_stops([cand(450, 3.0)], total_miles=900)
+        self.assertEqual(len(plan.stops), 1)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 40.0)
+        self.assertAlmostEqual(plan.total_cost, 120.0)
+        self.assertAlmostEqual(plan.arrival_fuel_gallons, 0.0)
+
+    def test_buys_minimum_before_cheaper_station(self):
+        plan = plan_fuel_stops([cand(300, 4.0), cand(600, 3.0)], total_miles=900)
+        self.assertEqual(len(plan.stops), 2)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 10.0)
+        self.assertAlmostEqual(plan.stops[1].gallons_bought, 30.0)
+        self.assertAlmostEqual(plan.total_cost, 130.0)
+
+    def test_fills_up_when_nothing_cheaper_reachable(self):
+        plan = plan_fuel_stops([cand(300, 3.0), cand(600, 4.0)], total_miles=900)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 30.0)
+        self.assertAlmostEqual(plan.total_cost, 130.0)
+
+    def test_skips_expensive_station_when_cheaper_reachable(self):
+        # Station at 200 is pricey; the start tank can reach the cheap one
+        # at 450 directly, so the expensive stop must not be used.
+        plan = plan_fuel_stops(
+            [cand(200, 5.0), cand(450, 3.0)], total_miles=900
+        )
+        self.assertEqual([s.candidate.mile for s in plan.stops], [450])
+        self.assertAlmostEqual(plan.total_cost, 120.0)
+
+    def test_infeasible_gap_raises(self):
+        with self.assertRaises(InfeasibleRoute):
+            plan_fuel_stops([cand(300, 3.0)], total_miles=1200)
+
+    def test_useless_station_does_not_block_feasible_route(self):
+        # Station at 460 has a 200-mile detour (unreachable); the route is
+        # still feasible via the station at 400. Must not raise.
+        plan = plan_fuel_stops(
+            [cand(400, 3.0), cand(460, 2.9, detour=200.0)], total_miles=800
+        )
+        self.assertEqual([s.candidate.mile for s in plan.stops], [400])
+
+    def test_detour_burns_fuel_and_counts_in_miles(self):
+        plan = plan_fuel_stops([cand(450, 3.0, detour=20.0)], total_miles=900)
+        self.assertAlmostEqual(plan.miles_driven, 920.0)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 42.0)
+        self.assertAlmostEqual(plan.total_cost, 126.0)
+
+    def test_zero_buy_stop_incurs_no_detour(self):
+        # Two stations; the optimal plan buys only at the cheap one at 450.
+        # The station at 480 (expensive, big detour) must not be "visited".
+        plan = plan_fuel_stops(
+            [cand(450, 3.0), cand(480, 4.5, detour=30.0)], total_miles=900
+        )
+        self.assertEqual([s.candidate.mile for s in plan.stops], [450])
+        self.assertAlmostEqual(plan.miles_driven, 900.0)
+
+
+def brute_force_cost(cands, total_miles, range_miles, mpg, step=0.25):
+    """Near-exact optimum via DP over discretized fuel (0.25-gal steps).
+
+    Physics identical to the optimizer: a plan is a sequence of *purchase
+    stops*; the leg between consecutive purchase stops is the route gap
+    plus half of each endpoint's round-trip detour. State (i, f): arrived
+    at purchase stop i with f*step gallons. Action: choose the next
+    purchase stop j and a purchase at i (≥1 step at stations, 0 at the
+    start), drive the leg, arrive with the remainder (floored to the
+    grid, so the DP never overstates fuel — its optimum is an upper
+    bound on the true continuous optimum).
+    Returns min cost, or None if infeasible.
+    """
+    import math
+
+    tank = range_miles / mpg
+    nodes = [(0.0, 0.0, None)] + [(c.mile, c.detour_miles, c.price) for c in cands] + [
+        (total_miles, 0.0, None)
+    ]
+    n = len(nodes)
+    max_steps = int(round(tank / step))
+
+    def leg(i, j):
+        return (nodes[j][0] - nodes[i][0]) + nodes[i][1] / 2 + nodes[j][1] / 2
+
+    INF = float("inf")
+    dp = [[INF] * (max_steps + 1) for _ in range(n)]
+    dp[0][max_steps] = 0.0  # start with a full tank
+    for i in range(n - 1):
+        for f in range(max_steps + 1):
+            base = dp[i][f]
+            if base == INF:
+                continue
+            fuel = f * step
+            buy_options = [0] if i == 0 else range(1, max_steps - f + 1)
+            for b in buy_options:
+                depart_fuel = fuel + b * step
+                buy_cost = b * step * nodes[i][2] if nodes[i][2] else 0.0
+                for j in range(i + 1, n):
+                    d = leg(i, j)
+                    if d > range_miles + 1e-9:
+                        break
+                    need = d / mpg
+                    if depart_fuel + 1e-9 < need:
+                        continue
+                    f2 = int(math.floor((depart_fuel - need) / step + 1e-9))
+                    if 0 <= f2 <= max_steps and base + buy_cost < dp[j][f2]:
+                        dp[j][f2] = base + buy_cost
+    best = min(dp[n - 1])
+    return None if best == INF else best
+
+
+class BruteForceComparison(unittest.TestCase):
+    def test_greedy_matches_brute_force_on_random_cases(self):
+        rng = random.Random(20261206)
+        checked = 0
+        for trial in range(300):
+            n = rng.randint(1, 7)
+            miles = sorted(rng.sample(range(60, 1400, 20), n))
+            cands = [
+                cand(m, round(rng.uniform(2.6, 5.5), 2),
+                     detour=rng.choice([0.0, 0.0, 4.0, 10.0, 20.0]))
+                for m in miles
+            ]
+            total = miles[-1] + rng.choice([100, 200, 300, 400])
+            brute = brute_force_cost(cands, total, 500.0, 10.0)
+            try:
+                plan = plan_fuel_stops(cands, total, 500.0, 10.0)
+            except InfeasibleRoute:
+                self.assertIsNone(brute, f"trial {trial}: greedy infeasible, brute={brute}")
+                continue
+            self.assertIsNotNone(brute, f"trial {trial}: brute infeasible, greedy ok")
+            # The optimizer DP (0.1-gal grid) must be at least as good as
+            # the brute-force DP (0.25-gal grid, floored arrivals — an
+            # upper bound on the true optimum), and within accumulated
+            # discretization slack of it.
+            self.assertLessEqual(plan.total_cost, brute + 1e-6,
+                                 f"trial {trial}: optimizer {plan.total_cost} > brute {brute}")
+            self.assertLessEqual(brute - plan.total_cost, 4.0,
+                                 f"trial {trial}: brute {brute} far above optimizer {plan.total_cost}")
+            # Feasibility invariants.
+            self.assertGreaterEqual(plan.arrival_fuel_gallons, -1e-9)
+            for s in plan.stops:
+                self.assertGreater(s.gallons_bought, 0)
+            checked += 1
+        self.assertGreater(checked, 100)
+
+
+if __name__ == "__main__":
+    unittest.main()

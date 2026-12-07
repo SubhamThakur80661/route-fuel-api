@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Route Fuel Planner — Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; display: flex; height: 100vh; }
+  #panel { width: 360px; padding: 16px; overflow-y: auto; box-sizing: border-box; }
+  #map { flex: 1; }
+  label { display: block; margin-top: 10px; font-size: 13px; color: #444; }
+  input { width: 100%; padding: 7px; box-sizing: border-box; margin-top: 3px; }
+  button { margin-top: 14px; width: 100%; padding: 10px; background: #1565c0; color: #fff;
+           border: 0; border-radius: 6px; font-size: 15px; cursor: pointer; }
+  .stop { border: 1px solid #ddd; border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+  .stop b { font-size: 14px; } .stop span { font-size: 12.5px; color: #555; display: block; }
+  #summary { margin-top: 12px; font-size: 14px; line-height: 1.5; }
+  #error { color: #b71c1c; margin-top: 10px; font-size: 13.5px; }
+  h2 { margin: 0 0 4px; font-size: 19px; } p.sub { margin: 0; color: #666; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h2>Route Fuel Planner</h2>
+  <p class="sub">Minimum-cost fuel stops for a US driving route (500-mile tank, 10 mpg).</p>
+  <label>Start <input id="start" value="Dallas, TX"></label>
+  <label>Finish <input id="finish" value="Chicago, IL"></label>
+  <label>Tank range (miles) <input id="range" type="number" value="500"></label>
+  <label>Fuel economy (mpg) <input id="mpg" type="number" value="10"></label>
+  <label>Max detour to a station (miles, one-way) <input id="corridor" type="number" value="5"></label>
+  <button id="go">Plan route</button>
+  <div id="error"></div>
+  <div id="summary"></div>
+  <div id="stops"></div>
+</div>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([39.5, -98.35], 4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+let layer = null;
+
+async function plan() {
+  const err = document.getElementById('error');
+  err.textContent = '';
+  document.getElementById('summary').textContent = 'Planning…';
+  document.getElementById('stops').innerHTML = '';
+  const body = {
+    start: document.getElementById('start').value,
+    finish: document.getElementById('finish').value,
+    range_miles: parseFloat(document.getElementById('range').value),
+    mpg: parseFloat(document.getElementById('mpg').value),
+    corridor_miles: parseFloat(document.getElementById('corridor').value),
+  };
+  const resp = await fetch('/api/route-fuel/', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    err.textContent = data.error || 'Request failed';
+    document.getElementById('summary').textContent = '';
+    return;
+  }
+  if (layer) layer.remove();
+  layer = L.layerGroup().addTo(map);
+  const line = L.geoJSON(data.route.geojson, {style: {color: '#1565c0', weight: 4}}).addTo(layer);
+  map.fitBounds(line.getBounds());
+  L.marker([data.start.latitude, data.start.longitude]).addTo(layer)
+    .bindPopup('Start: ' + data.start.resolved);
+  L.marker([data.finish.latitude, data.finish.longitude]).addTo(layer)
+    .bindPopup('Finish: ' + data.finish.resolved);
+  const stopsDiv = document.getElementById('stops');
+  data.fuel_stops.forEach((s, i) => {
+    L.marker([s.latitude, s.longitude]).addTo(layer)
+      .bindPopup(`<b>Stop ${i + 1}: ${s.name}</b><br>${s.city}, ${s.state}<br>` +
+                 `$${s.price_per_gallon}/gal · buy ${s.gallons_bought} gal · $${s.cost_usd}`);
+    const div = document.createElement('div');
+    div.className = 'stop';
+    div.innerHTML = `<b>Stop ${i + 1} — ${s.name}</b>` +
+      `<span>${s.city}, ${s.state} · mile ${s.mile_marker} · detour ${s.detour_miles_round_trip} mi</span>` +
+      `<span>$${s.price_per_gallon}/gal · buy ${s.gallons_bought} gal · <b>$${s.cost_usd}</b></span>`;
+    stopsDiv.appendChild(div);
+  });
+  const t = data.totals;
+  document.getElementById('summary').innerHTML =
+    `<b>${data.route.distance_miles} miles</b> · ${t.stops} fuel stop(s)<br>` +
+    `Total fuel cost: <b>$${t.fuel_cost_usd}</b> (${t.gallons_purchased} gal bought)<br>` +
+    `<small>Planned in ${data.meta.response_time_ms} ms · ${data.meta.candidate_stations_considered} stations considered</small>`;
+}
+document.getElementById('go').addEventListener('click', plan);
+plan();
+</script>
+</body>
+</html>
