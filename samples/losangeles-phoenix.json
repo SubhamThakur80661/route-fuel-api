@@ -24,6 +24,7 @@
   "route": {
     "distance_miles": 372.6,
     "duration_hours": 6.7,
+    "duration_minutes": 402.0,
     "geojson": {
       "type": "Feature",
       "properties": {

@@ -24,6 +24,7 @@
   "route": {
     "distance_miles": 966.5,
     "duration_hours": 17.02,
+    "duration_minutes": 1021.0,
     "geojson": {
       "type": "Feature",
       "properties": {
@@ -36896,7 +36897,8 @@
       "price_per_gallon": 2.8173,
       "gallons_bought": 16.33,
       "cost_usd": 46.02,
-      "fuel_on_arrival_gallons": 33.67
+      "fuel_on_arrival_gallons": 33.67,
+      "fuel_after_refuelling_gallons": 50.0
     },
     {
       "name": "RACETRAC #2641",
@@ -36911,7 +36913,8 @@
       "price_per_gallon": 2.8573,
       "gallons_bought": 1.56,
       "cost_usd": 4.45,
-      "fuel_on_arrival_gallons": 48.44
+      "fuel_on_arrival_gallons": 48.44,
+      "fuel_after_refuelling_gallons": 50.0
     },
     {
       "name": "DEERFIELD TRAVEL CENTER",
@@ -36926,7 +36929,8 @@
       "price_per_gallon": 2.9757,
       "gallons_bought": 29.12,
       "cost_usd": 86.66,
-      "fuel_on_arrival_gallons": 16.12
+      "fuel_on_arrival_gallons": 16.12,
+      "fuel_after_refuelling_gallons": 45.24
     }
   ],
   "totals": {

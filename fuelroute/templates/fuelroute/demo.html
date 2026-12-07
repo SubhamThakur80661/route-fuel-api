@@ -178,6 +178,43 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .skl{border:1px solid var(--line-2);border-radius:8px;padding:14px;margin-bottom:10px}
 .skl div{height:12px;border-radius:6px;background:linear-gradient(90deg,#e8eaed,#f8f9fa,#e8eaed);background-size:200% 100%;animation:shim 1.2s infinite;margin-bottom:9px}
 @keyframes shim{to{background-position:-200% 0}}
+/* plan status stepper + stale guard */
+.plan-status{display:none;padding:10px 16px 12px;border-top:1px solid var(--line-2);background:#f8f9fa}
+.plan-status.show{display:block}
+.plan-status .ps-label{font-size:12.5px;font-weight:500;color:var(--ink);display:flex;align-items:center;gap:8px}
+.plan-status .ps-label .ps-spin{width:14px;height:14px;border-radius:50%;border:2px solid #a8c7fa;border-top-color:var(--blue);animation:psSpin .8s linear infinite;flex:0 0 auto}
+@keyframes psSpin{to{transform:rotate(360deg)}}
+.plan-status.failed .ps-label .ps-spin{display:none}
+.plan-status .ps-steps{display:flex;gap:6px;margin-top:9px}
+.ps-step{flex:1;text-align:center;font-size:10.5px;color:var(--ink-3);padding-top:6px;position:relative}
+.ps-step::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;border-radius:2px;background:#dadce0}
+.ps-step.done{color:var(--green)} .ps-step.done::before{background:#34a853}
+.ps-step.now{color:var(--blue);font-weight:600} .ps-step.now::before{background:var(--blue)}
+.ps-step.bad{color:var(--red);font-weight:600} .ps-step.bad::before{background:var(--red)}
+.stale-banner{display:none;background:#fef7e0;border:1px solid #f9d976;color:#5f4400;border-radius:8px;padding:9px 12px;font-size:12.5px;font-weight:500;margin-bottom:10px}
+.stale-banner.show{display:block}
+.summary.is-stale .route-card,.summary.is-stale .fuel-card,.details.is-stale{opacity:.55}
+.summary.is-stale .summary-actions,.details.is-stale{pointer-events:none}
+.results-route{font-size:13px;font-weight:500;color:var(--ink);margin-bottom:2px}
+.results-route .planned-at{color:var(--ink-3);font-weight:400;font-size:12px}
+.field-msg{display:none;margin:4px 16px 8px 48px;color:var(--red);font-size:12.5px;line-height:1.35}
+.field-msg.show{display:block}
+.t-why{font-size:12.5px;color:#137333;margin-top:5px;line-height:1.4}
+.t-why b{font-weight:600}
+.fuel-marker.hot .fuel-pin{box-shadow:0 0 0 5px rgba(249,171,0,.35),0 1px 4px rgba(60,64,67,.5)}
+.fuel-num{position:absolute;left:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:#202124;color:#fff;font:600 10px Roboto,Arial,sans-serif;display:grid;place-items:center;border:1.5px solid #fff;z-index:2}
+.fuel-marker.hot::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid rgba(249,171,0,.75);animation:markerPulse 1.6s ease-out infinite}
+@keyframes markerPulse{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.2);opacity:0}}
+@media (max-width:820px){
+  .swap-btn{width:44px;height:44px}
+  .chip{min-height:40px;padding:9px 13px}
+  .filter-chip{min-height:40px;padding:9px 14px}
+  .btn{min-height:44px}
+  .speed-seg button{min-height:40px;padding:10px 11px}
+  .layer-opt{width:72px}.layer-opt .thumb{height:52px}
+  .field input{height:50px}
+  .t-row{padding:13px 8px}
+}
 /* markers */
 .origin-marker{width:18px;height:18px;border-radius:50%;background:#34a853;border:3px solid #fff;box-shadow:0 1px 4px rgba(60,64,67,.5)}
 .dest-marker{width:30px;height:38px;color:#ea4335;filter:drop-shadow(0 2px 3px rgba(60,64,67,.45))}
@@ -328,7 +365,9 @@ body.nav-mode .nav-bottom{display:block}
       <div class="fields-wrap">
         <div class="fields">
           <div class="field"><span class="ficon"><span class="origin-dot"></span></span><input id="start" type="text" value="Dallas, TX" placeholder="Choose starting point" autocomplete="off" aria-label="Starting point"><div class="suggest-list" id="start-suggest" role="listbox" aria-label="Starting point suggestions"></div></div>
+          <div class="field-msg" id="start-error" role="alert"></div>
           <div class="field"><span class="ficon"><svg class="dest-pin" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s7-6.1 7-12A7 7 0 1 0 5 10c0 5.9 7 12 7 12zm0-9.5A2.5 2.5 0 1 1 12 7.5a2.5 2.5 0 0 1 0 5z"/></svg></span><input id="finish" type="text" value="Chicago, IL" placeholder="Choose destination" autocomplete="off" aria-label="Destination"><div class="suggest-list" id="finish-suggest" role="listbox" aria-label="Destination suggestions"></div></div>
+          <div class="field-msg" id="finish-error" role="alert"></div>
         </div>
         <button class="swap-btn" id="swap" type="button" title="Swap start and destination" aria-label="Swap start and destination"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4v13M7 4L4 7M7 4l3 3M17 20V7M17 20l3-3M17 20l-3-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
@@ -348,8 +387,17 @@ body.nav-mode .nav-bottom{display:block}
         <div class="tank-line">Tank = <b id="tank-gal">50.0 gal</b> (range ÷ mpg)</div>
       </div>
       <div class="plan-actions">
-        <button class="btn btn-primary" id="plan" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="plan-text">Directions</span></button>
+        <button class="btn btn-primary" id="plan" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="plan-text">Find my cheapest fuel stops</span></button>
         <button class="btn btn-ghost" id="clear" type="button">Clear</button>
+      </div>
+      <div class="plan-status" id="plan-status" role="status" aria-live="polite">
+        <div class="ps-label"><span class="ps-spin"></span><span id="ps-text">Planning…</span></div>
+        <div class="ps-steps">
+          <div class="ps-step" data-step="validating">Validate</div>
+          <div class="ps-step" data-step="geocoding">Locations</div>
+          <div class="ps-step" data-step="routing">Route</div>
+          <div class="ps-step" data-step="optimising">Fuel plan</div>
+        </div>
       </div>
     </section>
 
@@ -366,8 +414,10 @@ body.nav-mode .nav-bottom{display:block}
     <div class="alert" id="alert" role="alert"></div>
 
     <section class="summary" id="summary" aria-label="Route summary">
+      <div class="stale-banner" id="stale-banner"></div>
       <div class="example-badge" id="example-badge">Example route — plan your own above</div>
       <div class="route-card">
+        <div class="results-route" id="results-route"></div>
         <div class="route-main"><span class="route-time" id="route-time">—</span><span class="route-dist" id="route-dist">—</span></div>
         <div class="route-via" id="route-via">via fastest route</div>
         <div class="route-proof" id="route-proof"></div>
@@ -380,8 +430,11 @@ body.nav-mode .nav-bottom{display:block}
           <div class="cost-block"><div class="k">En-route spend</div><div class="v" id="fuel-spend">$0.00</div><div class="s" id="spend-sub">cash spent at stops</div></div>
         </div>
         <div class="fuel-grid">
-          <div class="fuel-stat"><div class="k">Fuel stops</div><div class="v" id="stop-count">—</div><div class="s" id="fuel-bought">—</div></div>
-          <div class="fuel-stat"><div class="k">Fuel burned</div><div class="v" id="fuel-burned">—</div><div class="s" id="fuel-left">—</div></div>
+          <div class="fuel-stat"><div class="k">Fuel stops</div><div class="v" id="stop-count">—</div><div class="s" id="stop-sub">recommended stops</div></div>
+          <div class="fuel-stat"><div class="k">Fuel purchased</div><div class="v" id="fuel-bought">—</div><div class="s">bought en route</div></div>
+          <div class="fuel-stat"><div class="k">Fuel consumed</div><div class="v" id="fuel-burned">—</div><div class="s">burned over the trip</div></div>
+          <div class="fuel-stat"><div class="k">Remaining fuel</div><div class="v" id="fuel-left">—</div><div class="s" id="fuel-left-sub">on arrival</div></div>
+          <div class="fuel-stat"><div class="k">Distance</div><div class="v" id="stat-distance">—</div><div class="s" id="stat-distance-sub">incl. detours</div></div>
           <div class="fuel-stat"><div class="k">Optimiser</div><div class="v">Exact DP</div><div class="s">detour-aware</div></div>
         </div>
         <div class="savings" id="savings"></div>
@@ -448,6 +501,7 @@ body.nav-mode .nav-bottom{display:block}
     <div><div class="k">En-route spend</div><div class="v" id="arr-spend">—</div></div>
     <div><div class="k">Total miles</div><div class="v" id="arr-miles">—</div></div>
     <div><div class="k">Fuel purchased</div><div class="v" id="arr-bought">—</div></div>
+    <div><div class="k">Fuel consumed</div><div class="v" id="arr-consumed">—</div></div>
     <div><div class="k">Fuel stops</div><div class="v" id="arr-stops">—</div></div>
     <div><div class="k">Tank remaining</div><div class="v" id="arr-left">—</div></div>
   </div>
@@ -466,6 +520,66 @@ let map = null, current = null, geom = null, steps = [], activeStop = -1, filter
 let baseLayers = [], casingLine = null, coreLine = null, travelledLine = null, remainingLine = null, startMarker = null, finishMarker = null, puckMarker = null;
 let stopMarkers = new Map(), routeAnim = 0, inFlight = false;
 let userPlanned = false;
+/* Explicit app state machine:
+   idle → validating → geocoding → routing → optimising → ready
+   → driving → completed, plus failed (with a failure kind).
+   Planning is a single POST, so geocoding/routing/optimising are
+   advanced on timers while the request is in flight and then mapped
+   honestly from the response (400 = locations, 502 = provider,
+   422 = infeasible plan, abort = timeout, network = API down). */
+const PHASES = ["validating", "geocoding", "routing", "optimising"];
+const PHASE_LABELS = {
+  idle: "Ready", validating: "Checking your inputs…",
+  geocoding: "Resolving locations…", routing: "Finding the route…",
+  optimising: "Optimising fuel stops…", ready: "Plan ready",
+  driving: "Driving", completed: "Arrived", failed: "Planning failed"
+};
+const app = {phase: "idle", failure: null, stale: false, plannedAt: null,
+             timers: [], abort: null};
+function setPhase(phase, failureKind){
+  app.phase = phase;
+  app.failure = phase === "failed" ? (failureKind || "unknown") : null;
+  const box = $("#plan-status");
+  if(!box) return;
+  const active = PHASES.includes(phase) || phase === "failed";
+  box.classList.toggle("show", active);
+  box.classList.toggle("failed", phase === "failed");
+  $("#ps-text").textContent = PHASE_LABELS[phase] || phase;
+  const failStep = {validation: "validating", geocoding: "geocoding",
+    routing: "routing", infeasible: "optimising", timeout: "routing",
+    api: "routing", ratelimit: "validating"}[app.failure] || "optimising";
+  const idx = PHASES.indexOf(phase === "failed" ? failStep : phase);
+  $$(".ps-step").forEach(el => {
+    const i = PHASES.indexOf(el.dataset.step);
+    el.classList.toggle("done", i < idx);
+    el.classList.toggle("now", phase !== "failed" && i === idx);
+    el.classList.toggle("bad", phase === "failed" && i === idx);
+  });
+  const btn = $("#plan");
+  if(btn) btn.disabled = PHASES.includes(phase);
+  $("#plan-text").textContent = PHASES.includes(phase)
+    ? PHASE_LABELS[phase] : "Find my cheapest fuel stops";
+  const startBtn = $("#start-nav");
+  if(startBtn) startBtn.disabled = PHASES.includes(phase);
+}
+function clearPhaseTimers(){ app.timers.forEach(clearTimeout); app.timers = []; }
+function markStale(on, failed){
+  app.stale = !!on;
+  const s = $("#summary"), d = $("#details"), b = $("#stale-banner");
+  if(s) s.classList.toggle("is-stale", !!on);
+  if(d) d.classList.toggle("is-stale", !!on);
+  if(b){
+    b.classList.toggle("show", !!on);
+    if(on && current) b.textContent = (failed
+      ? "New plan failed — showing previous route: "
+      : "Previous route — replanning… ") +
+      current.start.query + " → " + current.finish.query;
+  }
+}
+function setFieldMsg(key, msg){
+  const e = $("#" + key + "-error");
+  if(e){ e.textContent = msg || ""; e.classList.toggle("show", !!msg); }
+}
 const selectedCoords = {start:null, finish:null};
 const suggestState = {start:{items:[],active:-1,timer:0}, finish:{items:[],active:-1,timer:0}};
 const nav = {active:false, playing:false, speed:60, progress:0, lastTs:0, raf:0, refuel:null, completed:new Set(), arrived:false, cam:null, lastCam:0, gpsMode:false, lastProj:0};
@@ -572,11 +686,13 @@ function endpointMarkers(data){
 function fuelPumpSvg(){return '<svg viewBox="0 0 24 24" fill="none"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9l3 3v5a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L19 6M7 7h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
 function stopPopup(s,i){
   const approx=s.coordinate_precision==="city_centroid"?' · approx. location (city centre)':'';
-  return '<div class="pp-title">Fuel stop '+(i+1)+' — '+esc(titleCase(s.name))+'</div><div class="pp-meta">'+esc(titleCase(s.city))+', '+esc(s.state)+' · mile '+fmt1(s.mile_marker)+' · '+fmt1(s.detour_miles_round_trip)+' mi detour'+approx+'</div><div class="pp-price">'+fmtMoney(s.price_per_gallon)+'/gal</div><div class="pp-meta">Buy '+fmt1(s.gallons_bought)+' gal · '+fmtMoney(s.cost_usd)+' · arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal</div>';
+  const after=s.fuel_after_refuelling_gallons!=null?Number(s.fuel_after_refuelling_gallons):Number(s.fuel_on_arrival_gallons||0)+Number(s.gallons_bought||0);
+  const why=current?whyStop(s,i,current):"";
+  return '<div class="pp-title">Fuel stop '+(i+1)+' — '+esc(titleCase(s.name))+'</div><div class="pp-meta">'+esc(titleCase(s.city))+', '+esc(s.state)+' · mile '+fmt1(s.mile_marker)+' · '+fmt1(s.detour_miles_round_trip)+' mi detour'+approx+'</div><div class="pp-price">'+fmtMoney(s.price_per_gallon)+'/gal</div><div class="pp-meta">Buy '+fmt1(s.gallons_bought)+' gal · '+fmtMoney(s.cost_usd)+' · arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal · after refuelling '+fmt1(after)+' gal</div>'+(why?'<div class="pp-meta" style="color:#137333">'+why+'</div>':"");
 }
 function addStopMarkers(data){
   data.fuel_stops.forEach((s,i)=>{
-    const html='<div class="fuel-marker" data-fuel-marker="'+i+'"><div class="fuel-pin">'+fuelPumpSvg()+'</div><span class="fuel-label">$'+Number(s.price_per_gallon).toFixed(2)+'</span></div>';
+    const html='<div class="fuel-marker" data-fuel-marker="'+i+'"><span class="fuel-num">'+(i+1)+'</span><div class="fuel-pin">'+fuelPumpSvg()+'</div><span class="fuel-label">$'+Number(s.price_per_gallon).toFixed(2)+'</span></div>';
     const m=L.marker([s.latitude,s.longitude],{icon:L.divIcon({className:"",html:html,iconSize:[34,34],iconAnchor:[17,17]}),zIndexOffset:950}).addTo(map).bindPopup(stopPopup(s,i));
     m.on("click",()=>selectStop(i,false));
     stopMarkers.set(i,m);
@@ -612,7 +728,8 @@ function renderSummary(data){
   const t=data.totals,r=data.route,m=data.meta||{};
   $("#summary").classList.add("show");
   $("#example-badge").classList.toggle("show",!userPlanned);
-  $("#route-time").textContent=fmtDuration(r.duration_hours);
+  $("#results-route").innerHTML=esc(data.start.query)+" → "+esc(data.finish.query)+' <span class="planned-at">· planned '+fmtClock(app.plannedAt||Date.now())+'</span>';
+  $("#route-time").textContent=fmtDuration(r.duration_minutes!=null?r.duration_minutes/60:r.duration_hours);
   $("#route-dist").textContent=fmtInt(r.distance_miles)+" mi";
   $("#route-via").textContent=viaRoads(data)+" · "+t.stops+" fuel stop"+(t.stops===1?"":"s");
   const calls=m.external_calls||{};
@@ -622,9 +739,14 @@ function renderSummary(data){
   $("#trip-cost").textContent=fmtMoney(t.consumption_cost_usd);
   $("#trip-per-mile").textContent="$"+Number(t.cost_per_mile_usd||0).toFixed(2)+" per mile";
   $("#stop-count").textContent=fmtInt(t.stops);
-  $("#fuel-bought").textContent=fmt1(t.gallons_purchased)+" gal bought";
+  $("#stop-sub").textContent=t.stops===0?"no refuelling needed":"recommended stops";
+  $("#fuel-bought").textContent=fmt1(t.gallons_purchased)+" gal";
   $("#fuel-burned").textContent=fmt1(t.gallons_consumed)+" gal";
-  $("#fuel-left").textContent=fmt1(t.fuel_remaining_on_arrival_gallons)+" gal left";
+  $("#fuel-left").textContent=fmt1(t.fuel_remaining_on_arrival_gallons)+" gal";
+  const reserveGal=Number(data.parameters.arrival_reserve_gallons||0);
+  $("#fuel-left-sub").textContent=reserveGal>0?("on arrival · "+fmt1(reserveGal)+" gal reserve kept"):"on arrival";
+  $("#stat-distance").textContent=fmtInt(t.miles_driven_incl_detours)+" mi";
+  $("#stat-distance-sub").textContent=fmtInt(r.distance_miles)+" mi route + detours";
   const save=$("#savings");
   if(!data.fuel_stops.length){save.className="savings zero"; save.textContent="No stops needed — one tank covers this route.";}
   else{const base=fillupBaseline(data), saved=Math.max(0,base-Number(t.fuel_cost_usd||0)), pct=base>0?Math.round(saved/base*100):0; save.className="savings"; save.textContent="Saves "+fmtMoney(saved)+" ("+pct+"%) vs filling up at every stop";}
@@ -639,6 +761,22 @@ function rowEl(cls,iconHtml,title,meta,dist,click){
   row.innerHTML='<div class="t-icon">'+iconHtml+'</div><div class="t-body"><div class="t-title">'+title+'</div><div class="t-meta">'+meta+'</div></div>'+(dist?'<div class="t-dist">'+dist+'</div>':"");
   if(click){row.addEventListener("click",click); row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();click();}});}
   return row;
+}
+function whyStop(s,i,data){
+  const stops=data.fuel_stops||[], tank=Number(data.parameters.tank_gallons||50);
+  const price=Number(s.price_per_gallon||0);
+  const minPrice=Math.min(...stops.map(x=>Number(x.price_per_gallon||Infinity)));
+  const next=stops[i+1]||null;
+  const nextPrice=next?Number(next.price_per_gallon||0):null;
+  const money4=v=>"$"+Number(v).toFixed(4).replace(/0+$/,"").replace(/\.$/,".00");
+  if(price<=minPrice+0.0001) return "<b>Cheapest fuel on this route</b> — fill up here.";
+  if(next&&Number(s.gallons_bought||0)<0.25*tank){
+    if(nextPrice<price) return "<b>Splash-and-dash:</b> just enough to reach cheaper fuel at "+esc(titleCase(next.city))+" ("+money4(nextPrice)+"/gal).";
+    return "<b>Splash-and-dash top-up:</b> tank nearly full from cheaper fuel behind — top up here before pricier fuel at "+esc(titleCase(next.city))+" ("+money4(nextPrice)+"/gal).";
+  }
+  if(next&&price<nextPrice)
+    return "<b>Cheaper than the next reachable station</b> ("+money4(price)+" vs "+money4(nextPrice)+"/gal) — carry extra from here.";
+  return "<b>Best reachable price at this point</b> on the route.";
 }
 function renderTimeline(data){
   const wrap=$("#timeline"); wrap.innerHTML="";
@@ -661,11 +799,13 @@ function renderTimeline(data){
       row.dataset.stepIndex=s.index; wrap.appendChild(row);
     }else if(ev.type==="fuel"){
       const s=ev.stop,i=ev.index;
-      const arrPct=clamp(Number(s.fuel_on_arrival_gallons||0)/tank*100,0,100), buyPct=clamp(Number(s.gallons_bought||0)/tank*100,0,100-arrPct), depart=Math.min(tank,Number(s.fuel_on_arrival_gallons||0)+Number(s.gallons_bought||0));
-      const row=rowEl("fuel",fuelPumpSvg(),"Fuel stop — "+esc(titleCase(s.name)),esc(titleCase(s.city))+", "+esc(s.state)+" · buy "+fmt1(s.gallons_bought)+" gal · "+fmtMoney(s.cost_usd)+" · $"+Number(s.price_per_gallon).toFixed(2)+"/gal",fmtInt(s.mile_marker)+" mi",()=>selectStop(i,true));
+      const after=s.fuel_after_refuelling_gallons!=null?Number(s.fuel_after_refuelling_gallons):Math.min(tank,Number(s.fuel_on_arrival_gallons||0)+Number(s.gallons_bought||0));
+      const arrPct=clamp(Number(s.fuel_on_arrival_gallons||0)/tank*100,0,100), buyPct=clamp(Number(s.gallons_bought||0)/tank*100,0,100-arrPct), depart=after;
+      const row=rowEl("fuel",fuelPumpSvg(),"Fuel stop "+(i+1)+" — "+esc(titleCase(s.name)),esc(titleCase(s.city))+", "+esc(s.state)+" · buy "+fmt1(s.gallons_bought)+" gal · "+fmtMoney(s.cost_usd)+" · $"+Number(s.price_per_gallon).toFixed(2)+"/gal",fmtInt(s.mile_marker)+" mi",()=>selectStop(i,true));
       row.dataset.stopIndex=i;
       const body=row.querySelector(".t-body");
-      const gauge=document.createElement("div"); gauge.innerHTML='<div class="gauge"><span class="arr" style="width:'+arrPct+'%"></span><span class="buy" style="width:'+buyPct+'%"></span></div><div class="gauge-label">Arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal → depart '+fmt1(depart)+' gal · '+fmt1(s.detour_miles_round_trip)+' mi detour'+(s.coordinate_precision==="city_centroid"?' · approx. location':'')+'</div>';
+      const why=document.createElement("div"); why.className="t-why"; why.innerHTML=whyStop(s,i,data); body.appendChild(why);
+      const gauge=document.createElement("div"); gauge.innerHTML='<div class="gauge"><span class="arr" style="width:'+arrPct+'%"></span><span class="buy" style="width:'+buyPct+'%"></span></div><div class="gauge-label">Arrive '+fmt1(s.fuel_on_arrival_gallons)+' gal → fuel after refuelling '+fmt1(depart)+' gal · '+fmt1(s.detour_miles_round_trip)+' mi detour (straight-line est.)'+(s.coordinate_precision==="city_centroid"?' · approx. location':'')+'</div>';
       body.appendChild(gauge); wrap.appendChild(row);
     }
   });
@@ -674,6 +814,7 @@ function renderTimeline(data){
 function setActiveRow(row){$$(".t-row").forEach(r=>r.classList.remove("active")); if(row)row.classList.add("active");}
 function selectStop(i,fly){
   activeStop=i;
+  if(!detailsOpen){detailsOpen=true; $("#details").classList.remove("hidden"); $("#details-toggle").setAttribute("aria-expanded","true");}
   $$(".t-row").forEach(r=>r.classList.toggle("active",Number(r.dataset.stopIndex)===i));
   $$("[data-fuel-marker]").forEach(el=>el.classList.toggle("hot",Number(el.dataset.fuelMarker)===i));
   const m=stopMarkers.get(i), s=current&&current.fuel_stops[i];
@@ -689,16 +830,17 @@ function applyFilter(){
   $("#filter-fuel").classList.toggle("active",filterMode==="fuel");
 }
 function render(data){
-  current=data; activeStop=-1; geom=buildGeometry(data); prepareSteps(data);
+  current=data; activeStop=-1; app.plannedAt=Date.now(); geom=buildGeometry(data); prepareSteps(data);
   nav.progress=0; nav.completed=new Set(); nav.refuel=null; nav.arrived=false; nav.gpsMode=false;
+  markStale(false);
   renderSummary(data); renderTimeline(data);
   $("#details").classList.toggle("hidden",!detailsOpen);
   drawPlannerRoute(true); fitRoute();
+  setPhase("ready");
 }
 function setLoading(on){
   $("#progress").classList.toggle("on",on);
-  const btn=$("#plan"); btn.disabled=on; $("#plan-text").textContent=on?"Planning…":"Directions";
-  if(on){$("#timeline").innerHTML='<div class="skl"><div style="width:65%"></div><div style="width:45%"></div><div style="width:55%"></div></div><div class="skl"><div style="width:55%"></div><div style="width:70%"></div><div style="width:40%"></div></div>';}
+  if(on&&!current){$("#timeline").innerHTML='<div class="skl"><div style="width:65%"></div><div style="width:45%"></div><div style="width:55%"></div></div><div class="skl"><div style="width:55%"></div><div style="width:70%"></div><div style="width:40%"></div></div>';}
 }
 function hideAlert(){$("#alert").className="alert"; $("#alert").innerHTML="";}
 function showAlert(kind,title,msg,actions){
@@ -706,12 +848,43 @@ function showAlert(kind,title,msg,actions){
   if(actions&&actions.length){const row=document.createElement("div"); row.className="a-actions"; actions.forEach(x=>{const b=document.createElement("button"); b.className="btn "+(x.primary?"btn-primary":"btn-ghost"); b.textContent=x.label; b.disabled=!!x.disabled; b.addEventListener("click",x.fn); row.appendChild(b);}); a.appendChild(row);}
 }
 function showFieldError(msg){const e=$("#field-error"); e.textContent=msg||""; e.classList.toggle("show",!!msg);}
-function handleError(status,data){
-  setLoading(false);
+function handleError(status,data,kind){
+  clearPhaseTimers(); setLoading(false);
   const msg=data&&data.error?data.error:"Request failed ("+status+")";
-  if(current){renderTimeline(current);}
+  if(current){renderTimeline(current); markStale(true,true);}
+  if(kind==="timeout"){
+    setPhase("failed","timeout");
+    showAlert("err","Planner timed out","The planner did not respond within 90 seconds. The route services may be busy — please retry.",[
+      {label:"Retry",primary:true,fn:()=>plan()},
+      {label:"Dismiss",fn:hideAlert}
+    ]);
+    return;
+  }
+  if(kind==="network"){
+    setPhase("failed","api");
+    $("#api-dot").className="api-dot bad"; $("#api-text").textContent="API unreachable";
+    showAlert("err","API unavailable","Could not reach the planner API. Check your connection, then retry.",[
+      {label:"Retry",primary:true,fn:()=>plan()},
+      {label:"Dismiss",fn:hideAlert}
+    ]);
+    return;
+  }
+  if(status===429){
+    setPhase("failed","ratelimit");
+    showAlert("warn","Too many requests","The planner is rate-limited to keep the shared routing services fair. Wait a few seconds and retry.",[
+      {label:"Retry",primary:true,fn:()=>plan()},
+      {label:"Dismiss",fn:hideAlert}
+    ]);
+    return;
+  }
   if(status===400){
+    if(/same location/i.test(msg)){
+      setPhase("failed","validation");
+      setFieldMsg("finish","Start and destination are the same place — choose a different destination.");
+      hideAlert(); return;
+    }
     if(/outside the usa/i.test(msg)){
+      setPhase("failed","geocoding");
       showFieldError("");
       showAlert("warn","Outside the fuel dataset","Fuel planning covers the USA dataset — your location is outside it. Try a US route, or watch your live position on the map.",[
         {label:"Use Dallas, TX",primary:true,fn:()=>{clearGpsOriginSelection(false); $("#start").value="Dallas, TX"; plan();}},
@@ -719,10 +892,17 @@ function handleError(status,data){
       ]);
       return;
     }
-    showFieldError(msg); hideAlert(); return;
+    // Geocoding failure: point at the field whose text failed.
+    setPhase("failed","geocoding");
+    const startVal=$("#start").value.trim(), finishVal=$("#finish").value.trim();
+    if(msg.includes("'"+finishVal+"'")&&finishVal) setFieldMsg("finish",msg);
+    else if(msg.includes("'"+startVal+"'")&&startVal) setFieldMsg("start",msg);
+    else showFieldError(msg);
+    hideAlert(); return;
   }
   showFieldError("");
   if(status===422){
+    setPhase("failed","infeasible");
     const seg=data&&data.detail&&data.detail.uncovered_segment_miles;
     const segText=Array.isArray(seg)&&seg.length===2?" Uncovered segment: mile "+fmt1(seg[0])+" to mile "+fmt1(seg[1])+".":"";
     const hint=data&&data.detail&&data.detail.hint?" "+data.detail.hint:"";
@@ -732,6 +912,7 @@ function handleError(status,data){
       {label:"Dismiss",fn:hideAlert}
     ]);
   }else{
+    setPhase("failed","routing");
     showAlert("err","Routing service unavailable",msg,[
       {label:"Retry",primary:true,fn:()=>plan()},
       {label:"Dismiss",fn:hideAlert}
@@ -742,25 +923,51 @@ async function plan(isAuto){
   if(inFlight) return;
   if(!isAuto) userPlanned=true;
   hideSuggest("start"); hideSuggest("finish");
+  setPhase("validating");
   const startText=$("#start").value.trim(), finishText=$("#finish").value.trim();
   const start=(gps.originSelected&&gps.pos)?gpsCoordsString():(selectedCoords.start&&selectedCoords.start.label===startText?selectedCoords.start.lat+","+selectedCoords.start.lng:startText);
   const finish=(selectedCoords.finish&&selectedCoords.finish.label===finishText)?selectedCoords.finish.lat+","+selectedCoords.finish.lng:finishText;
-  hideAlert(); showFieldError("");
-  if(!start||!finish){showFieldError("Enter both a starting point and a destination."); return;}
+  hideAlert(); showFieldError(""); setFieldMsg("start",""); setFieldMsg("finish","");
+  let valid=true;
+  if(!startText&&!(gps.originSelected&&gps.pos)){setFieldMsg("start","Enter a starting point."); valid=false;}
+  if(!finishText){setFieldMsg("finish","Enter a destination."); valid=false;}
+  if(valid){
+    const sameText=startText.toLowerCase()===finishText.toLowerCase()&&startText!=="";
+    const sc=selectedCoords.start, fc=selectedCoords.finish;
+    const sameCoords=sc&&fc&&Math.abs(sc.lat-fc.lat)<1e-6&&Math.abs(sc.lng-fc.lng)<1e-6;
+    if(sameText||sameCoords){setFieldMsg("finish","Start and destination are the same place — choose a different destination."); valid=false;}
+  }
+  if(!valid){setPhase("failed","validation"); return;}
   if(nav.active) exitNav(false);
   inFlight=true; setLoading(true);
+  if(current) markStale(true,false);
+  setPhase("geocoding");
+  app.timers.push(setTimeout(()=>{if(inFlight)setPhase("routing");},900));
+  app.timers.push(setTimeout(()=>{if(inFlight)setPhase("optimising");},2400));
   const body={start:start,finish:finish,range_miles:parseFloat($("#range").value),mpg:parseFloat($("#mpg").value),corridor_miles:parseFloat($("#corridor").value),initial_fuel_fraction:parseFloat($("#initial-fuel").value)/100,arrival_reserve_gallons:parseFloat($("#reserve").value)};
   let resp=null,data=null;
-  try{resp=await fetch("/api/route-fuel/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); try{data=await resp.json();}catch(e){data=null;}}
-  catch(e){inFlight=false; handleError(0,{error:"Could not reach the API. Check your connection and try again."}); return;}
-  inFlight=false;
+  app.abort=("AbortController" in window)?new AbortController():null;
+  const abortTimer=app.abort?setTimeout(()=>app.abort.abort(),90000):0;
+  try{resp=await fetch("/api/route-fuel/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:app.abort?app.abort.signal:undefined}); try{data=await resp.json();}catch(e){data=null;}}
+  catch(e){
+    clearTimeout(abortTimer); inFlight=false;
+    if(e&&e.name==="AbortError") handleError(0,null,"timeout");
+    else handleError(0,null,"network");
+    return;
+  }
+  clearTimeout(abortTimer);
+  inFlight=false; clearPhaseTimers();
   if(!resp.ok){handleError(resp.status,data); return;}
   setLoading(false);
   try{render(data);}catch(e){console.error("Render error",e); handleError(0,{error:"The plan was computed but could not be drawn. Try again."});}
 }
 async function checkHealth(){
-  try{const r=await fetch("/api/health/"); const d=await r.json(); const ok=r.ok&&d.status==="ok"; $("#api-dot").className="api-dot "+(ok?"ok":"bad"); $("#api-text").textContent=ok?"API live · "+fmtInt(d.stations_geocoded)+" stations":"API degraded";}
-  catch(e){$("#api-dot").className="api-dot bad"; $("#api-text").textContent="API unreachable";}
+  try{const r=await fetch("/api/health/"); const d=await r.json(); const ok=r.ok&&d.status==="ok"; $("#api-dot").className="api-dot "+(ok?"ok":"bad"); $("#api-text").textContent=ok?"API live · "+fmtInt(d.stations_geocoded)+" stations":"API degraded";
+    if(!ok&&!current) showAlert("warn","API degraded","The planner API reports a problem with its station catalogue. Planning may fail until it recovers.",[{label:"Retry check",primary:true,fn:()=>{hideAlert(); checkHealth();}},{label:"Dismiss",fn:hideAlert}]);
+  }
+  catch(e){$("#api-dot").className="api-dot bad"; $("#api-text").textContent="API unreachable";
+    if(!current) showAlert("err","API unavailable","Could not reach the planner API. Check your connection, then retry.",[{label:"Retry check",primary:true,fn:()=>{hideAlert(); checkHealth();}},{label:"Dismiss",fn:hideAlert}]);
+  }
 }
 function paintSlider(el){
   const min=parseFloat(el.min),max=parseFloat(el.max),v=parseFloat(el.value),pct=(v-min)/(max-min)*100;
@@ -997,6 +1204,7 @@ function navFrame(ts){
 }
 function startNav(){
   if(!current||!geom||!map) return;
+  setPhase("driving");
   cancelAnimationFrame(routeAnim);
   nav.active=true; nav.playing=true; nav.arrived=false; nav.progress=0; nav.refuel=null; nav.completed=new Set(); nav.lastTs=performance.now(); nav.cam=null; nav.lastProj=0;
   nav.gpsMode=false;
@@ -1024,19 +1232,21 @@ function setPauseIcon(){
 }
 function exitNav(fit=true){
   nav.active=false; nav.playing=false; nav.refuel=null; nav.gpsMode=false; cancelAnimationFrame(nav.raf);
+  if(current) setPhase("ready");
   document.querySelector(".speed-seg").classList.remove("hidden");
   document.body.classList.remove("nav-mode"); $("#arrival-card").classList.remove("show"); $("#fuel-alert").classList.remove("show");
   if(current){drawPlannerRoute(false); if(fit)setTimeout(fitRoute,80);}
   setTimeout(()=>map&&map.invalidateSize(),360);
 }
 function arrive(){
-  nav.arrived=true; nav.playing=false; setPauseIcon(); updateNavUI(performance.now());
+  nav.arrived=true; nav.playing=false; setPauseIcon(); setPhase("completed"); updateNavUI(performance.now());
   const t=current.totals;
   $("#arrival-text").textContent="You reached "+current.finish.query+" after "+fmtDuration(current.route.duration_hours)+" and "+fmtInt(current.route.distance_miles)+" mi.";
   $("#arr-trip").textContent=fmtMoney(t.consumption_cost_usd);
   $("#arr-spend").textContent=fmtMoney(t.fuel_cost_usd);
   $("#arr-miles").textContent=fmtInt(t.miles_driven_incl_detours)+" mi";
   $("#arr-bought").textContent=fmt1(t.gallons_purchased)+" gal";
+  $("#arr-consumed").textContent=fmt1(t.gallons_consumed)+" gal";
   $("#arr-stops").textContent=fmtInt(t.stops);
   const tankGal=Number(current.parameters.tank_gallons||50);
   $("#arr-left").textContent=fmt1(t.fuel_remaining_on_arrival_gallons)+" gal · "+Math.round(clamp(Number(t.fuel_remaining_on_arrival_gallons||0)/tankGal*100,0,100))+"%";
@@ -1110,11 +1320,11 @@ function onSuggestKeydown(key,e){
 /* ---------------- events ---------------- */
 function bindEvents(){
   $("#plan").addEventListener("click",()=>plan());
-  $("#clear").addEventListener("click",()=>{clearGpsOriginSelection(false); selectedCoords.start=null; selectedCoords.finish=null; hideSuggest("start"); hideSuggest("finish"); $("#start").value=""; $("#finish").value=""; showFieldError(""); hideAlert(); $("#start").focus();});
+  $("#clear").addEventListener("click",()=>{clearGpsOriginSelection(false); selectedCoords.start=null; selectedCoords.finish=null; hideSuggest("start"); hideSuggest("finish"); $("#start").value=""; $("#finish").value=""; showFieldError(""); setFieldMsg("start",""); setFieldMsg("finish",""); hideAlert(); $("#start").focus();});
   $("#swap").addEventListener("click",()=>{clearGpsOriginSelection(true); const a=$("#start").value; $("#start").value=$("#finish").value; $("#finish").value=a; const sc=selectedCoords.start; selectedCoords.start=selectedCoords.finish; selectedCoords.finish=sc;});
   ["start","finish"].forEach(id=>{
     $("#"+id).addEventListener("keydown",e=>{if(onSuggestKeydown(id,e)) return; if(e.key==="Enter"){e.preventDefault(); plan();}});
-    $("#"+id).addEventListener("input",()=>{showFieldError(""); if(id==="start"&&$("#start").value!=="Your location") clearGpsOriginSelection(false); onSuggestInput(id);});
+    $("#"+id).addEventListener("input",()=>{showFieldError(""); setFieldMsg(id,""); if(id==="start"&&$("#start").value!=="Your location") clearGpsOriginSelection(false); onSuggestInput(id);});
     $("#"+id).addEventListener("blur",()=>setTimeout(()=>hideSuggest(id),150));
   });
   $("#my-location").addEventListener("click",toggleMyLocation);
@@ -1142,10 +1352,10 @@ function bindEvents(){
   window.addEventListener("resize",()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});
 }
 window.__rf={
-  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0,gpsActive:gps.active,gpsState:gps.state,gpsFollowing:gps.following,gpsPos:gps.pos,gpsOrigin:gps.originSelected,navGpsMode:nav.gpsMode,userPlanned:userPlanned,suggestStart:suggestState.start.items.length,suggestFinish:suggestState.finish.items.length,selectedStart:selectedCoords.start,selectedFinish:selectedCoords.finish};},
+  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0,gpsActive:gps.active,gpsState:gps.state,gpsFollowing:gps.following,gpsPos:gps.pos,gpsOrigin:gps.originSelected,navGpsMode:nav.gpsMode,userPlanned:userPlanned,suggestStart:suggestState.start.items.length,suggestFinish:suggestState.finish.items.length,selectedStart:selectedCoords.start,selectedFinish:selectedCoords.finish,phase:app.phase,failure:app.failure,stale:app.stale,plannedAt:app.plannedAt,activeStop:activeStop,inFlight:inFlight,plan:current?{start:current.start.query,finish:current.finish.query,totals:current.totals,stops:current.fuel_stops.map(s=>({name:s.name,city:s.city,price:s.price_per_gallon,bought:s.gallons_bought,cost:s.cost_usd,arrival:s.fuel_on_arrival_gallons,after:s.fuel_after_refuelling_gallons,mile:s.mile_marker})),parameters:current.parameters,durationMinutes:current.route.duration_minutes,distanceMiles:current.route.distance_miles,cache:current.meta&&current.meta.cache}:null};},
   projectOnRoute:projectOnRoute,toggleMyLocation:toggleMyLocation,pointAtMiles:function(mi){return pointAtMiles(mi).latlng;},
   seekNav:function(mi){if(!nav.active||!geom)return; nav.progress=clamp(Number(mi||0),0,geom.distanceMiles); nav.completed=new Set(current.fuel_stops.map((s,i)=>i).filter(i=>Number(current.fuel_stops[i].mile_marker||0)<nav.progress)); nav.refuel=null; nav.arrived=false; updateNavLines(); updateCamera(performance.now(),true); updateNavUI(performance.now());},
-  startNav:startNav,exitNav:exitNav,plan:plan,setBaseLayer:setBaseLayer
+  startNav:startNav,exitNav:exitNav,plan:plan,setBaseLayer:setBaseLayer,selectStop:selectStop,whyStop:function(i){return current?whyStop(current.fuel_stops[i],i,current):null;}
 };
 initMap(); bindEvents(); updateVehicle(); updateGpsBtn(); checkHealth(); plan(true);
 </script>

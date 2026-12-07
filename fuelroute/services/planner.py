@@ -47,7 +47,7 @@ def _count_geocode_calls(texts):
     return len(keys)
 
 
-def _stop_payload(stop):
+def _stop_payload(stop, tank_gallons):
     c = stop.candidate
     # API-facing precision labels for the loader's geocode tiers:
     # "nominatim" = the truck stop itself matched in OSM ("poi");
@@ -68,6 +68,11 @@ def _stop_payload(stop):
         "gallons_bought": round(stop.gallons_bought, 2),
         "cost_usd": round(stop.cost, 2),
         "fuel_on_arrival_gallons": round(stop.arrival_fuel_gallons, 2) + 0.0,
+        # Fuel in the tank after this stop's purchase (capped at tank
+        # capacity; the optimiser never plans a purchase above it).
+        "fuel_after_refuelling_gallons": round(
+            min(tank_gallons,
+                stop.arrival_fuel_gallons + stop.gallons_bought), 2) + 0.0,
     }
 
 
@@ -122,7 +127,7 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles,
     }
 
     cache_key = (
-        f"plan2:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
+        f"plan3:{s_lat:.4f},{s_lng:.4f}->{f_lat:.4f},{f_lng:.4f}"
         f"|r{range_miles}|m{mpg}|c{corridor_miles}"
         f"|i{initial_fuel_fraction}|v{arrival_reserve_gallons}"
     )
@@ -175,7 +180,7 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles,
                 message=message) from exc
         raise
 
-    stops_payload = [_stop_payload(s) for s in plan.stops]
+    stops_payload = [_stop_payload(s, tank_gallons) for s in plan.stops]
     gallons_purchased = round(
         sum(s["gallons_bought"] for s in stops_payload), 2)
     # Total is exactly the sum of the rounded per-stop costs.
@@ -197,6 +202,7 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles,
         "route": {
             "distance_miles": round(distance_miles, 1),
             "duration_hours": round(duration_s / 3600, 2),
+            "duration_minutes": round(duration_s / 60, 1),
             "geojson": {"type": "Feature",
                         "properties": {"name": "driving route"},
                         "geometry": geojson},

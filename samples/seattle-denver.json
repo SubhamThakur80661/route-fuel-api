@@ -24,6 +24,7 @@
   "route": {
     "distance_miles": 1302.8,
     "duration_hours": 22.6,
+    "duration_minutes": 1356.1,
     "geojson": {
       "type": "Feature",
       "properties": {
@@ -56764,7 +56765,8 @@
       "price_per_gallon": 3.239,
       "gallons_bought": 22.98,
       "cost_usd": 74.43,
-      "fuel_on_arrival_gallons": 27.02
+      "fuel_on_arrival_gallons": 27.02,
+      "fuel_after_refuelling_gallons": 50.0
     },
     {
       "name": "ARROWHEAD TRAVEL PLAZA",
@@ -56779,7 +56781,8 @@
       "price_per_gallon": 3.259,
       "gallons_bought": 4.08,
       "cost_usd": 13.3,
-      "fuel_on_arrival_gallons": 45.92
+      "fuel_on_arrival_gallons": 45.92,
+      "fuel_after_refuelling_gallons": 50.0
     },
     {
       "name": "BAKER TRUCK CORRAL",
@@ -56794,7 +56797,8 @@
       "price_per_gallon": 3.4257,
       "gallons_bought": 2.05,
       "cost_usd": 7.03,
-      "fuel_on_arrival_gallons": 41.32
+      "fuel_on_arrival_gallons": 41.32,
+      "fuel_after_refuelling_gallons": 43.37
     },
     {
       "name": "ONE9 #294",
@@ -56809,7 +56813,8 @@
       "price_per_gallon": 3.3257,
       "gallons_bought": 17.99,
       "cost_usd": 59.82,
-      "fuel_on_arrival_gallons": 0.0
+      "fuel_on_arrival_gallons": 0.0,
+      "fuel_after_refuelling_gallons": 17.99
     },
     {
       "name": "PWI #586",
@@ -56824,7 +56829,8 @@
       "price_per_gallon": 3.199,
       "gallons_bought": 20.92,
       "cost_usd": 66.93,
-      "fuel_on_arrival_gallons": 0.0
+      "fuel_on_arrival_gallons": 0.0,
+      "fuel_after_refuelling_gallons": 20.92
     },
     {
       "name": "A C TRUCKSTOP",
@@ -56839,7 +56845,8 @@
       "price_per_gallon": 3.079,
       "gallons_bought": 13.02,
       "cost_usd": 40.08,
-      "fuel_on_arrival_gallons": 0.0
+      "fuel_on_arrival_gallons": 0.0,
+      "fuel_after_refuelling_gallons": 13.02
     }
   ],
   "totals": {

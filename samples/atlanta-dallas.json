@@ -24,6 +24,7 @@
   "route": {
     "distance_miles": 782.6,
     "duration_hours": 14.15,
+    "duration_minutes": 848.9,
     "geojson": {
       "type": "Feature",
       "properties": {
@@ -32030,7 +32031,8 @@
       "price_per_gallon": 2.8123,
       "gallons_bought": 28.45,
       "cost_usd": 80.01,
-      "fuel_on_arrival_gallons": 20.9
+      "fuel_on_arrival_gallons": 20.9,
+      "fuel_after_refuelling_gallons": 49.35
     }
   ],
   "totals": {

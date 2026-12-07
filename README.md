@@ -95,14 +95,15 @@ Response for Dallas → Chicago (route geometry abridged; full body in
   "parameters": {"range_miles": 500.0, "mpg": 10.0, "corridor_miles": 5.0, "tank_gallons": 50.0,
                  "initial_fuel_fraction": 1.0, "initial_fuel_gallons": 50.0, "arrival_reserve_gallons": 0.0,
                  "assumption": "Vehicle starts with a full tank; fuel_cost_usd is money spent at en-route stops, consumption_cost_usd values all fuel burned."},
-  "route": {"distance_miles": 966.5, "duration_hours": 17.02,
+  "route": {"distance_miles": 966.5, "duration_hours": 17.02, "duration_minutes": 1021.0,
             "geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": ["..."]}}},
   "fuel_stops": [
     {"name": "EXTRA MILE TRUCK STOP", "city": "Hooks", "state": "TX", "opis_id": "68256",
      "latitude": 33.46623, "longitude": -94.28853, "mile_marker": 162.8,
      "detour_miles_round_trip": 1.14, "price_per_gallon": 2.8173,
      "coordinate_precision": "city_centroid",
-     "gallons_bought": 16.33, "cost_usd": 46.02, "fuel_on_arrival_gallons": 33.67},
+     "gallons_bought": 16.33, "cost_usd": 46.02, "fuel_on_arrival_gallons": 33.67,
+     "fuel_after_refuelling_gallons": 50.0},
     {"name": "RACETRAC #2641", "city": "Texarkana", "state": "TX", "opis_id": "73074",
      "latitude": 33.4733, "longitude": -94.043683, "mile_marker": 177.6,
      "detour_miles_round_trip": 0.43, "price_per_gallon": 2.8573,
@@ -189,9 +190,19 @@ Real `422` body (Dallas → Chicago with `range_miles: 50`):
 
 ### `GET /demo/`
 
-Interactive map demo: the route draws itself, stops pop in with prices
-and purchase amounts, and a savings chip shows what the optimiser saved
-versus filling up at every stop.
+Interactive Google Maps-style demo: directions panel with US place
+autocomplete, swap and live-GPS origin; vehicle sliders (range, mpg,
+detour corridor, starting fuel, arrival reserve) wired straight to the
+API parameters; a plan-status stepper (validate → locations → route →
+fuel plan) with honest failure states, and a stale-result guard that
+dims the previous route while a new one is planned. Results show the
+route they belong to, trip fuel cost vs en-route spend, fuel
+purchased/consumed/remaining, and numbered stop cards that explain
+*why* each stop is recommended (cheapest on route, splash-and-dash,
+cheaper than the next station) with fuel after refuelling. Map markers
+and stop cards highlight each other; **Start** runs a simulated drive
+(or follows live GPS on-route) to an arrival summary. Satellite,
+streets and dark layers; responsive down to phone widths.
 
 ## How it works
 

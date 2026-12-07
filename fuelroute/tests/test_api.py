@@ -361,6 +361,27 @@ class PartialStartReserveApiTests(TestCase):
         self.assertEqual(stop["name"], "Centroid Stop")
         self.assertEqual(stop["coordinate_precision"], "city_centroid")
 
+    def test_duration_minutes_and_fuel_after_refuelling(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        # Additive duration field agrees with duration_hours.
+        self.assertIn("duration_minutes", data["route"])
+        self.assertAlmostEqual(
+            data["route"]["duration_minutes"],
+            data["route"]["duration_hours"] * 60, delta=1.0)
+        # Fuel after refuelling = arrival + purchase, never above tank.
+        tank = data["parameters"]["tank_gallons"]
+        self.assertTrue(data["fuel_stops"])
+        for stop in data["fuel_stops"]:
+            self.assertIn("fuel_after_refuelling_gallons", stop)
+            self.assertAlmostEqual(
+                stop["fuel_after_refuelling_gallons"],
+                min(tank, stop["fuel_on_arrival_gallons"]
+                    + stop["gallons_bought"]), delta=0.02)
+            self.assertLessEqual(
+                stop["fuel_after_refuelling_gallons"], tank + 0.01)
+
     def test_partial_start_changes_plan_and_echoes_parameters(self):
         Station.objects.create(
             opis_id="4", name="Halfway", city="Halfway", state="OK",
