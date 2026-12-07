@@ -175,6 +175,30 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .puck-inner{width:34px;height:34px;transform-origin:50% 50%}
 .puck-dot{position:absolute;left:8px;top:8px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 5px rgba(60,64,67,.55)}
 .puck-cone{position:absolute;left:11px;top:-4px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid rgba(26,115,232,.75)}
+/* live GPS */
+.gps-puck{width:22px;height:22px;position:relative}
+.gps-puck .gps-dot{position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(60,64,67,.55)}
+.gps-puck .gps-pulse{position:absolute;inset:-7px;border-radius:50%;border:2px solid rgba(26,115,232,.5);animation:gpsPulse 2s ease-out infinite}
+@keyframes gpsPulse{0%{transform:scale(.55);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+#my-location{color:#80868b}
+#my-location.locating{color:#1a73e8;animation:gpsBtnPulse 1s ease-in-out infinite}
+@keyframes gpsBtnPulse{0%,100%{box-shadow:var(--shadow)}50%{box-shadow:0 0 0 7px rgba(26,115,232,.22)}}
+#my-location.tracking{color:#1a73e8}
+#my-location.following{background:#1a73e8;color:#fff}
+#my-location.following:hover{background:#1765cc}
+#my-location.denied{color:#d93025}
+.your-location{display:none;width:100%;border:none;border-top:1px solid var(--line-2);background:#fff;padding:10px 16px;align-items:center;gap:10px;cursor:pointer;text-align:left;color:var(--ink)}
+.your-location.show{display:flex}
+.your-location:hover{background:#f0f4f9}
+.your-location.selected{background:#e8f0fe}
+.your-location .yl-dot{width:14px;height:14px;border-radius:50%;background:#1a73e8;border:2.5px solid #fff;box-shadow:0 0 0 1.5px #a8c7fa;flex:0 0 auto;margin-left:5px}
+.your-location .yl-main{font-size:14px;font-weight:500;color:#174ea6;display:block}
+.your-location .yl-sub{font-size:12px;color:var(--ink-2);display:block;margin-top:1px}
+.gps-toast{position:fixed;left:50%;transform:translate(-50%,16px);bottom:26px;z-index:1800;background:#202124;color:#fff;border-radius:8px;box-shadow:var(--shadow-lg);padding:12px 16px;font-size:13.5px;line-height:1.45;max-width:min(440px,calc(100vw - 32px));opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.gps-toast.show{opacity:1;transform:translate(-50%,0)}
+body.nav-mode .gps-toast{bottom:132px}
+.gps-toast b{font-weight:500}
+.speed-seg.hidden{display:none}
 /* map controls */
 .map-controls{position:fixed;right:12px;bottom:34px;z-index:1100;display:flex;flex-direction:column;align-items:center;gap:10px}
 .round-btn{width:40px;height:40px;border-radius:50%;border:none;background:#fff;color:#5f6368;box-shadow:var(--shadow);cursor:pointer;display:grid;place-items:center}
@@ -292,6 +316,7 @@ body.nav-mode .nav-bottom{display:block}
         </div>
         <button class="swap-btn" id="swap" type="button" title="Swap start and destination" aria-label="Swap start and destination"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4v13M7 4L4 7M7 4l3 3M17 20V7M17 20l3-3M17 20l-3-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
+      <button class="your-location" id="your-location" type="button"><span class="yl-dot"></span><span><span class="yl-main">Your location</span><span class="yl-sub" id="your-location-sub">Use live GPS as the starting point</span></span></button>
       <div class="field-error" id="field-error" role="alert"></div>
       <button class="vehicle-toggle" id="vehicle-toggle" type="button" aria-expanded="false">
         <span class="v-ico"><svg viewBox="0 0 24 24" fill="none"><path d="M5 16l1.5-6A2 2 0 0 1 8.4 8.5h7.2a2 2 0 0 1 1.9 1.5L19 16M5 16h14M5 16v3M19 16v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -366,10 +391,12 @@ body.nav-mode .nav-bottom{display:block}
 </div>
 
 <div class="map-controls" aria-label="Map controls">
+  <button class="round-btn" id="my-location" type="button" title="My location" aria-label="My location"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="6.5" stroke="currentColor" stroke-width="1.8"/></svg></button>
   <button class="round-btn" id="recenter" type="button" title="Recenter route" aria-label="Recenter route"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.7"/></svg></button>
   <div class="zoom-card"><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button></div>
 </div>
 
+<div class="gps-toast" id="gps-toast" role="status"></div>
 <div class="nav-banner" id="nav-banner" aria-live="polite">
   <div class="nav-maneuver" id="nav-maneuver"></div>
   <div><div class="nav-dist" id="nav-dist">—</div><div class="nav-inst" id="nav-inst">—</div><div class="nav-next" id="nav-next"></div></div>
@@ -413,7 +440,8 @@ const MI_M = 1609.344;
 let map = null, current = null, geom = null, steps = [], activeStop = -1, filterMode = "all", detailsOpen = true;
 let baseLayers = [], casingLine = null, coreLine = null, travelledLine = null, remainingLine = null, startMarker = null, finishMarker = null, puckMarker = null;
 let stopMarkers = new Map(), routeAnim = 0, inFlight = false;
-const nav = {active:false, playing:false, speed:60, progress:0, lastTs:0, raf:0, refuel:null, completed:new Set(), arrived:false, cam:null, lastCam:0};
+const nav = {active:false, playing:false, speed:60, progress:0, lastTs:0, raf:0, refuel:null, completed:new Set(), arrived:false, cam:null, lastCam:0, gpsMode:false, lastProj:0};
+const gps = {watchId:null, active:false, state:"idle", following:false, pos:null, acc:null, heading:null, marker:null, circle:null, originSelected:false, toastTimer:0, errShown:false};
 
 function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function titleCase(s){return String(s||"").toLowerCase().replace(/(^|[\s\-\/])(\w)/g,(m,p,c)=>p+c.toUpperCase());}
@@ -462,6 +490,7 @@ function initMap(){
   setBaseLayer("streets");
   L.control.scale({position:"bottomright",imperial:true,metric:true}).addTo(map);
   map.on("click",()=>{$("#layers").classList.remove("open");});
+  map.on("dragstart",()=>{if(gps.following){gps.following=false; updateGpsBtn();}});
 }
 function fitRoute(){
   if(!map||!geom) return;
@@ -630,7 +659,7 @@ function applyFilter(){
 }
 function render(data){
   current=data; activeStop=-1; geom=buildGeometry(data); prepareSteps(data);
-  nav.progress=0; nav.completed=new Set(); nav.refuel=null; nav.arrived=false;
+  nav.progress=0; nav.completed=new Set(); nav.refuel=null; nav.arrived=false; nav.gpsMode=false;
   renderSummary(data); renderTimeline(data);
   $("#details").classList.toggle("hidden",!detailsOpen);
   drawPlannerRoute(true); fitRoute();
@@ -650,7 +679,17 @@ function handleError(status,data){
   setLoading(false);
   const msg=data&&data.error?data.error:"Request failed ("+status+")";
   if(current){renderTimeline(current);}
-  if(status===400){showFieldError(msg); hideAlert(); return;}
+  if(status===400){
+    if(/outside the usa/i.test(msg)){
+      showFieldError("");
+      showAlert("warn","Outside the fuel dataset","Fuel planning covers the USA dataset — your location is outside it. Try a US route, or watch your live position on the map.",[
+        {label:"Use Dallas, TX",primary:true,fn:()=>{clearGpsOriginSelection(false); $("#start").value="Dallas, TX"; plan();}},
+        {label:"Dismiss",fn:hideAlert}
+      ]);
+      return;
+    }
+    showFieldError(msg); hideAlert(); return;
+  }
   showFieldError("");
   if(status===422){
     const seg=data&&data.detail&&data.detail.uncovered_segment_miles;
@@ -670,7 +709,7 @@ function handleError(status,data){
 }
 async function plan(){
   if(inFlight) return;
-  const start=$("#start").value.trim(), finish=$("#finish").value.trim();
+  const start=(gps.originSelected&&gps.pos)?gpsCoordsString():$("#start").value.trim(), finish=$("#finish").value.trim();
   hideAlert(); showFieldError("");
   if(!start||!finish){showFieldError("Enter both a starting point and a destination."); return;}
   if(nav.active) exitNav(false);
@@ -700,6 +739,104 @@ function updateVehicle(){
   ["range","mpg","corridor"].forEach(id=>paintSlider($("#"+id)));
 }
 function setSlider(id,val){const el=$("#"+id); el.value=val; updateVehicle();}
+/* ---------------- live GPS ---------------- */
+function showGpsToast(html,ms){
+  const t=$("#gps-toast"); t.innerHTML=html; t.classList.add("show");
+  clearTimeout(gps.toastTimer); gps.toastTimer=setTimeout(()=>t.classList.remove("show"),ms||4200);
+}
+function updateGpsBtn(){
+  const b=$("#my-location"); if(!b) return;
+  b.classList.toggle("locating",gps.state==="locating");
+  b.classList.toggle("tracking",gps.state==="tracking");
+  b.classList.toggle("following",gps.state==="tracking"&&gps.following);
+  b.classList.toggle("denied",gps.state==="denied");
+  b.title=gps.state==="tracking"?(gps.following?"My location — following (tap to stop)":"My location — tap to re-center"):"My location";
+}
+function gpsCoordsString(){return gps.pos?gps.pos[0].toFixed(6)+","+gps.pos[1].toFixed(6):"";}
+function updateYourLocationRow(){
+  const row=$("#your-location"); if(!row) return;
+  row.classList.toggle("show",gps.active&&!!gps.pos);
+  row.classList.toggle("selected",gps.originSelected);
+  if(gps.pos) $("#your-location-sub").textContent="Live GPS · "+gps.pos[0].toFixed(4)+", "+gps.pos[1].toFixed(4)+(gps.acc?" · ±"+Math.round(gps.acc)+" m":"");
+}
+function clearGpsOriginSelection(toCoords){
+  if(!gps.originSelected) return;
+  gps.originSelected=false;
+  if(toCoords&&gps.pos) $("#start").value=gpsCoordsString();
+  updateYourLocationRow();
+}
+function onGpsPosition(p){
+  const c=p.coords; const first=!gps.pos;
+  gps.pos=[c.latitude,c.longitude]; gps.acc=(c.accuracy==null?null:c.accuracy); gps.heading=(c.heading==null||isNaN(c.heading)?gps.heading:c.heading);
+  gps.state="tracking"; gps.errShown=false;
+  $("#gps-toast").classList.remove("show");
+  if(map){
+    if(!gps.marker){
+      gps.marker=L.marker(gps.pos,{icon:L.divIcon({className:"",html:'<div class="gps-puck"><div class="gps-pulse"></div><div class="gps-dot"></div></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1300,interactive:false}).addTo(map);
+    }else gps.marker.setLatLng(gps.pos);
+    if(gps.acc&&gps.acc>0){
+      if(!gps.circle) gps.circle=L.circle(gps.pos,{radius:gps.acc,color:"#1a73e8",weight:1,opacity:.5,fillColor:"#1a73e8",fillOpacity:.12,interactive:false}).addTo(map);
+      else {gps.circle.setLatLng(gps.pos); gps.circle.setRadius(gps.acc);}
+    }
+    if(first) gps.following=true;
+    if(gps.following&&!nav.active) map.setView(gps.pos,Math.max(map.getZoom(),15),{animate:!REDUCED});
+  }
+  updateGpsBtn(); updateYourLocationRow();
+}
+function onGpsError(e){
+  if(e&&e.code===1){ // PERMISSION_DENIED
+    gps.state="denied"; gps.active=false; gps.following=false;
+    if(gps.watchId!=null&&navigator.geolocation) navigator.geolocation.clearWatch(gps.watchId);
+    gps.watchId=null;
+    showGpsToast("<b>Location unavailable</b> — check browser permission, then tap My location again.",5200);
+  }else{
+    if(gps.state!=="tracking") gps.state="locating";
+    if(!gps.pos&&!gps.errShown){gps.errShown=true; showGpsToast("<b>Location unavailable</b> — still trying to get a GPS fix…",4200);}
+  }
+  updateGpsBtn(); updateYourLocationRow();
+}
+function startGps(){
+  if(!navigator.geolocation){gps.state="denied"; updateGpsBtn(); showGpsToast("<b>Location unavailable</b> — this browser does not support geolocation.",5200); return;}
+  gps.active=true; gps.state="locating"; gps.following=true; gps.errShown=false; updateGpsBtn();
+  gps.watchId=navigator.geolocation.watchPosition(onGpsPosition,onGpsError,{enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+}
+function stopGps(){
+  if(gps.watchId!=null&&navigator.geolocation) navigator.geolocation.clearWatch(gps.watchId);
+  gps.watchId=null; gps.active=false; gps.state="idle"; gps.following=false;
+  if(map){if(gps.marker)map.removeLayer(gps.marker); if(gps.circle)map.removeLayer(gps.circle);}
+  gps.marker=null; gps.circle=null;
+  clearGpsOriginSelection(true);
+  updateGpsBtn(); updateYourLocationRow();
+}
+function toggleMyLocation(){
+  if(!gps.active){startGps(); return;}
+  if(gps.state==="tracking"&&!gps.following){
+    gps.following=true; updateGpsBtn();
+    if(map&&gps.pos) map.setView(gps.pos,Math.max(map.getZoom(),15),{animate:!REDUCED});
+    return;
+  }
+  stopGps();
+}
+function projectOnRoute(latlng){
+  if(!geom) return null;
+  const lat0=latlng[0], kx=Math.cos(lat0*Math.PI/180);
+  const px=latlng[1]*kx, py=latlng[0];
+  let best=null;
+  for(let i=1;i<geom.latlngs.length;i++){
+    const a=geom.latlngs[i-1], b=geom.latlngs[i];
+    const ax=a[1]*kx, ay=a[0], bx=b[1]*kx, by=b[0];
+    const dx=bx-ax, dy=by-ay, len2=dx*dx+dy*dy||1e-12;
+    const f=clamp(((px-ax)*dx+(py-ay)*dy)/len2,0,1);
+    const qx=ax+dx*f, qy=ay+dy*f;
+    const dLat=(py-qy), dLng=(px-qx);
+    const distM=Math.sqrt(dLat*dLat+dLng*dLng)*111320;
+    const segM=geom.cum[i]-geom.cum[i-1];
+    const alongM=geom.cum[i-1]+segM*f;
+    if(!best||distM<best.distM) best={distM:distM,alongM:alongM,latlng:[qy,qx/kx],bearing:bearingDeg(a,b)};
+  }
+  if(!best) return null;
+  return {miles:best.alongM/(MI_M*geom.scale),distMi:best.distM/MI_M,latlng:best.latlng,bearing:best.bearing};
+}
 /* ---------------- navigation simulation ---------------- */
 function stopDeparture(s){return Math.min(Number(current.parameters.tank_gallons||50),Number(s.fuel_on_arrival_gallons||0)+Number(s.gallons_bought||0));}
 function fuelAt(progress){
@@ -756,7 +893,7 @@ function updateNavUI(now){
   const fill=$("#nf-fill"); fill.style.width=clamp(fuel/tank*100,0,100)+"%"; fill.className="nf-fill"+(fuel<5?" crit":fuel<12?" low":"");
   $("#nf-sub").textContent=nav.refuel?"Refuelling…":fmtInt(fuel*mpg)+" mi of range left";
   $("#road-name").textContent=currentRoadAt(progress);
-  $("#road-sub").textContent=nav.refuel?"Refuelling at "+titleCase(current.fuel_stops[nav.refuel.index].name):"Simulated drive · "+nav.speed+"×";
+  $("#road-sub").textContent=nav.refuel?"Refuelling at "+titleCase(current.fuel_stops[nav.refuel.index].name):nav.gpsMode?("Live GPS"+(gps.acc?" · ±"+Math.round(gps.acc)+" m":"")):(gps.active?"Simulated drive (GPS not on route)":"Simulated drive · "+nav.speed+"×");
   const ns=nextStepAt(progress);
   if(nav.arrived){$("#nav-dist").textContent="Arrived"; $("#nav-inst").textContent="You've arrived"; $("#nav-next").textContent=current.finish.query; $("#nav-maneuver").innerHTML=maneuverIcon({maneuver_type:"arrive"});}
   else if(ns){const d=Math.max(0,ns.startMiles-progress); $("#nav-dist").textContent=progress<0.03?"Now":"In "+fmtNavDist(d); $("#nav-inst").textContent=ns.instruction||"Continue"; $("#nav-next").textContent=ns.road_name?"On "+ns.road_name:""; $("#nav-maneuver").innerHTML=maneuverIcon(ns);}
@@ -771,6 +908,10 @@ function updateNavUI(now){
 }
 function updateCamera(now,force){
   if(!map||!geom) return;
+  if(nav.gpsMode){
+    if(gps.pos&&(force||(gps.following&&nav.playing))) map.setView(gps.pos,15.25,{animate:false});
+    return;
+  }
   const p=pointAtMiles(nav.progress);
   ensurePuck(); puckMarker.setLatLng(p.latlng);
   const inner=document.getElementById("puck-inner"); if(inner) inner.style.transform="rotate("+p.bearing+"deg)";
@@ -782,7 +923,24 @@ function updateCamera(now,force){
 function navFrame(ts){
   if(!nav.active) return;
   const dt=clamp((ts-nav.lastTs)/1000,0,.12); nav.lastTs=ts;
-  if(nav.playing&&!nav.arrived){
+  if(nav.gpsMode){
+    if(nav.refuel&&ts>=nav.refuel.until){nav.completed.add(nav.refuel.index); nav.refuel=null;}
+    if(gps.pos&&ts-nav.lastProj>200){
+      nav.lastProj=ts;
+      const proj=projectOnRoute(gps.pos);
+      if(proj){
+        const prev=nav.progress;
+        let next=clamp(proj.miles,0,geom.distanceMiles);
+        if(next<prev-0.1) next=prev; // ignore GPS jitter backwards
+        nav.progress=next;
+        if(!nav.refuel&&!nav.arrived){
+          const crossed=current.fuel_stops.map((s,i)=>({s:s,i:i})).find(x=>!nav.completed.has(x.i)&&Number(x.s.mile_marker||0)>prev&&Number(x.s.mile_marker||0)<=nav.progress);
+          if(crossed) nav.refuel={index:crossed.i,started:ts,until:ts+1400};
+        }
+        if(!nav.arrived&&(nav.progress>=geom.distanceMiles-0.05||haversineM(gps.pos,[current.finish.latitude,current.finish.longitude])<160)){nav.progress=geom.distanceMiles; arrive();}
+      }
+    }
+  }else if(nav.playing&&!nav.arrived){
     if(nav.refuel){
       if(ts>=nav.refuel.until){nav.completed.add(nav.refuel.index); nav.refuel=null;}
     }else{
@@ -800,9 +958,22 @@ function navFrame(ts){
 function startNav(){
   if(!current||!geom||!map) return;
   cancelAnimationFrame(routeAnim);
-  nav.active=true; nav.playing=true; nav.arrived=false; nav.progress=0; nav.refuel=null; nav.completed=new Set(); nav.lastTs=performance.now(); nav.cam=null;
+  nav.active=true; nav.playing=true; nav.arrived=false; nav.progress=0; nav.refuel=null; nav.completed=new Set(); nav.lastTs=performance.now(); nav.cam=null; nav.lastProj=0;
+  nav.gpsMode=false;
+  if(gps.active&&gps.pos){
+    const proj=projectOnRoute(gps.pos);
+    if(proj&&proj.distMi<=5){
+      nav.gpsMode=true;
+      nav.progress=clamp(proj.miles,0,geom.distanceMiles);
+      nav.completed=new Set(current.fuel_stops.map((s,i)=>i).filter(i=>Number(current.fuel_stops[i].mile_marker||0)<=nav.progress));
+      gps.following=true; updateGpsBtn();
+    }
+  }
+  document.querySelector(".speed-seg").classList.toggle("hidden",nav.gpsMode);
   document.body.classList.add("nav-mode"); $("#arrival-card").classList.remove("show");
   setPauseIcon();
+  if(nav.gpsMode) showGpsToast("<b>Live GPS navigation</b> — following your real position along the route.",3600);
+  else if(gps.active) showGpsToast("<b>Simulated drive</b> — GPS is not on this route, so the drive is simulated.",4200);
   updateNavLines(); updateCamera(performance.now(),true); updateNavUI(performance.now());
   setTimeout(()=>map.invalidateSize(),360);
   cancelAnimationFrame(nav.raf); nav.raf=requestAnimationFrame(navFrame);
@@ -812,7 +983,8 @@ function setPauseIcon(){
   $("#pause-nav").title=nav.playing?"Pause":"Resume"; $("#pause-nav").setAttribute("aria-label",nav.playing?"Pause":"Resume");
 }
 function exitNav(fit=true){
-  nav.active=false; nav.playing=false; nav.refuel=null; cancelAnimationFrame(nav.raf);
+  nav.active=false; nav.playing=false; nav.refuel=null; nav.gpsMode=false; cancelAnimationFrame(nav.raf);
+  document.querySelector(".speed-seg").classList.remove("hidden");
   document.body.classList.remove("nav-mode"); $("#arrival-card").classList.remove("show"); $("#fuel-alert").classList.remove("show");
   if(current){drawPlannerRoute(false); if(fit)setTimeout(fitRoute,80);}
   setTimeout(()=>map&&map.invalidateSize(),360);
@@ -830,10 +1002,16 @@ function arrive(){
 /* ---------------- events ---------------- */
 function bindEvents(){
   $("#plan").addEventListener("click",plan);
-  $("#clear").addEventListener("click",()=>{$("#start").value=""; $("#finish").value=""; showFieldError(""); hideAlert(); $("#start").focus();});
-  $("#swap").addEventListener("click",()=>{const a=$("#start").value; $("#start").value=$("#finish").value; $("#finish").value=a;});
-  ["start","finish"].forEach(id=>{$("#"+id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); plan();}}); $("#"+id).addEventListener("input",()=>showFieldError(""));});
-  $$(".preset").forEach(b=>b.addEventListener("click",()=>{$("#start").value=b.dataset.start; $("#finish").value=b.dataset.finish; plan();}));
+  $("#clear").addEventListener("click",()=>{clearGpsOriginSelection(false); $("#start").value=""; $("#finish").value=""; showFieldError(""); hideAlert(); $("#start").focus();});
+  $("#swap").addEventListener("click",()=>{clearGpsOriginSelection(true); const a=$("#start").value; $("#start").value=$("#finish").value; $("#finish").value=a;});
+  ["start","finish"].forEach(id=>{$("#"+id).addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); plan();}}); $("#"+id).addEventListener("input",()=>{showFieldError(""); if(id==="start"&&$("#start").value!=="Your location") clearGpsOriginSelection(false);});});
+  $("#my-location").addEventListener("click",toggleMyLocation);
+  $("#your-location").addEventListener("click",()=>{
+    if(!gps.pos) return;
+    gps.originSelected=true; $("#start").value="Your location"; updateYourLocationRow(); showFieldError("");
+    if($("#finish").value.trim()) plan();
+  });
+  $$(".preset").forEach(b=>b.addEventListener("click",()=>{clearGpsOriginSelection(false); $("#start").value=b.dataset.start; $("#finish").value=b.dataset.finish; plan();}));
   $("#vehicle-toggle").addEventListener("click",()=>{const body=$("#vehicle-body"), open=body.classList.toggle("open"); $("#vehicle-toggle").classList.toggle("open",open); $("#vehicle-toggle").setAttribute("aria-expanded",open?"true":"false");});
   ["range","mpg","corridor"].forEach(id=>{$("#"+id).addEventListener("input",updateVehicle);});
   $("#details-toggle").addEventListener("click",()=>{detailsOpen=!detailsOpen; $("#details").classList.toggle("hidden",!detailsOpen); $("#details-toggle").setAttribute("aria-expanded",detailsOpen?"true":"false");});
@@ -852,11 +1030,12 @@ function bindEvents(){
   window.addEventListener("resize",()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});
 }
 window.__rf={
-  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0};},
+  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0,gpsActive:gps.active,gpsState:gps.state,gpsFollowing:gps.following,gpsPos:gps.pos,gpsOrigin:gps.originSelected,navGpsMode:nav.gpsMode};},
+  projectOnRoute:projectOnRoute,toggleMyLocation:toggleMyLocation,pointAtMiles:function(mi){return pointAtMiles(mi).latlng;},
   seekNav:function(mi){if(!nav.active||!geom)return; nav.progress=clamp(Number(mi||0),0,geom.distanceMiles); nav.completed=new Set(current.fuel_stops.map((s,i)=>i).filter(i=>Number(current.fuel_stops[i].mile_marker||0)<nav.progress)); nav.refuel=null; nav.arrived=false; updateNavLines(); updateCamera(performance.now(),true); updateNavUI(performance.now());},
   startNav:startNav,exitNav:exitNav,plan:plan,setBaseLayer:setBaseLayer
 };
-initMap(); bindEvents(); updateVehicle(); checkHealth(); plan();
+initMap(); bindEvents(); updateVehicle(); updateGpsBtn(); checkHealth(); plan();
 </script>
 </body>
 </html>
