@@ -414,6 +414,18 @@ body.zoom-low .fuel-label{display:none}
 .strategy-table tr[data-strategy]{cursor:pointer}
 .strategy-table tr.selected td{background:#e8f0fe;font-weight:600}
 .strategy-table .rec-badge{color:#137333;font-size:10px;font-weight:700}
+.seg button .seg-meta{display:block;font-size:10px;color:var(--ink-2);font-weight:400;margin-top:1px}
+.strategy-cards{display:none}
+.strategy-card{display:block;width:100%;text-align:left;border:1px solid var(--line-2);border-radius:10px;background:#fff;padding:10px 12px;margin-top:8px;cursor:pointer;min-height:44px}
+.strategy-card.selected{border-color:#1a73e8;background:#e8f0fe}
+.strategy-card .sc-name{display:block;font-size:13px;font-weight:600;color:var(--ink)}
+.strategy-card .sc-cost{display:block;font-size:18px;font-weight:600;color:var(--ink);margin-top:2px}
+.strategy-card .sc-meta{display:block;font-size:12px;color:var(--ink-2);margin-top:2px}
+@media (max-width:640px){
+  .strategy-table{border:none}
+  .strategy-table table{display:none}
+  .strategy-cards{display:block}
+}
 .tight-badge{display:inline-block;background:#fef7e0;color:#b06000;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:600;margin:4px 0 0 0}
 .conf-badge{display:inline-block;background:#e6f4ea;color:#137333;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:600;margin-left:6px;vertical-align:1px}
 </style>
@@ -486,10 +498,10 @@ body.zoom-low .fuel-label{display:none}
     <div class="recent" aria-label="Recent searches">
       <div class="recent-label">Try an example</div>
       <div class="chips">
-        <button class="chip preset" type="button" data-start="Dallas, TX" data-finish="Chicago, IL"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Dallas → Chicago<span class="chip-sub">967 mi · medium-long</span></span></button>
-        <button class="chip preset" type="button" data-start="Seattle, WA" data-finish="Denver, CO"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Seattle → Denver<span class="chip-sub">1,303 mi · mountain route</span></span></button>
-        <button class="chip preset" type="button" data-start="Los Angeles, CA" data-finish="Phoenix, AZ"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Los Angeles → Phoenix<span class="chip-sub">373 mi · short</span></span></button>
-        <button class="chip preset" type="button" data-start="New York, NY" data-finish="Boston, MA"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">New York → Boston<span class="chip-sub">214 mi · short</span></span></button>
+        <button class="chip preset" type="button" data-start="Dallas, TX" data-finish="Chicago, IL"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Dallas → Chicago<span class="chip-sub">967 mi fastest route · medium-long</span></span></button>
+        <button class="chip preset" type="button" data-start="Seattle, WA" data-finish="Denver, CO"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Seattle → Denver<span class="chip-sub">1,303 mi fastest route · mountain route</span></span></button>
+        <button class="chip preset" type="button" data-start="Los Angeles, CA" data-finish="Phoenix, AZ"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">Los Angeles → Phoenix<span class="chip-sub">373 mi fastest route · short</span></span></button>
+        <button class="chip preset" type="button" data-start="New York, NY" data-finish="Boston, MA"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="chip-text">New York → Boston<span class="chip-sub">214 mi fastest route · short</span></span></button>
       </div>
     </div>
 
@@ -503,7 +515,7 @@ body.zoom-low .fuel-label{display:none}
         <div class="route-main"><span class="route-time" id="route-time">—</span><span class="route-dist" id="route-dist">—</span></div>
         <div class="route-via" id="route-via"></div>
         <div class="distance-line" id="distance-line"></div>
-        <div class="route-basis">Times are free-flow, no traffic</div>
+        <div class="route-basis">Estimated driving time · free-flow, no traffic</div>
       </div>
       <div class="alt-cards" id="alt-cards" role="group" aria-label="Route alternatives"></div>
       <div class="fuel-card">
@@ -899,14 +911,10 @@ function renderAlternatives(data){
     b.type="button";
     b.className="alt-card"+(alt.index===data.selected_route_index?" selected":"");
     b.dataset.altIndex=alt.index;
-    const tags=[];
-    if(alt.is_cheapest_fuel) tags.push("Cheapest fuel");
-    if(alt.is_fastest) tags.push("Fastest");
     const stopsTxt=fmtInt(alt.stop_count)+" stop"+(alt.stop_count===1?"":"s");
-    const main=alt.is_cheapest_fuel
-      ? "Cheapest fuel "+fmtMoney(alt.en_route_spend_usd)+" · "+stopsTxt
-      : "Fastest · "+fmtMoney(alt.en_route_spend_usd)+" · "+stopsTxt;
-    b.innerHTML='<div class="a-main">'+esc(main)+'</div><div class="a-sub">'+fmtDuration(alt.duration_minutes/60)+' · '+fmtInt(alt.distance_miles)+' mi</div>';
+    const routeName=alt.is_fastest?"Fastest route":(alt.is_cheapest_fuel?"Fuel-saving route":"Alternative route");
+    const main=routeName+" · "+fmtMoney(alt.en_route_spend_usd)+" · "+stopsTxt;
+    b.innerHTML='<div class="a-main">'+esc(main)+'</div><div class="a-sub">'+fmtDuration(alt.duration_minutes/60)+' · '+fmtInt(alt.distance_miles)+' mi · with '+(STRATEGY_LABELS[data.strategy]||"Balanced")+' plan</div>';
     b.addEventListener("click",()=>{
       if(alt.index===data.selected_route_index) return;
       plan({routeIndex:alt.index});
@@ -918,7 +926,7 @@ function renderStrategyTable(data){
   const wrap=$("#strategy-table");
   const comp=data.strategy_comparison||{};
   const order=["cheapest","fewest_stops","balanced"];
-  let rows="";
+  let rows="", cards="";
   order.forEach(key=>{
     const e=comp[key];
     if(!e) return;
@@ -926,18 +934,26 @@ function renderStrategyTable(data){
     const rec=key==="balanced"?' <span class="rec-badge">RECOMMENDED</span>':"";
     if(!e.feasible){
       rows+='<tr data-strategy="'+key+'"'+(sel?' class="selected"':"")+'><td>'+STRATEGY_LABELS[key]+rec+'</td><td colspan="4">No feasible plan</td></tr>';
+      cards+='<button type="button" class="strategy-card'+(sel?' selected':"")+'" data-strategy="'+key+'"><span class="sc-name">'+STRATEGY_LABELS[key]+rec+'</span><span class="sc-meta">No feasible plan</span></button>';
       return;
     }
     rows+='<tr data-strategy="'+key+'"'+(sel?' class="selected"':"")+'><td>'+STRATEGY_LABELS[key]+rec+'</td><td>'+fmtMoney(e.en_route_spend_usd)+'</td><td>'+fmtInt(e.stops)+'</td><td>'+fmtInt(e.planned_miles)+' mi</td><td>'+fmt1(e.arrival_fuel_gallons)+' gal</td></tr>';
+    cards+='<button type="button" class="strategy-card'+(sel?' selected':"")+'" data-strategy="'+key+'"><span class="sc-name">'+STRATEGY_LABELS[key]+rec+'</span><span class="sc-cost">'+fmtMoney(e.en_route_spend_usd)+'</span><span class="sc-meta">'+fmtInt(e.stops)+' stop'+(e.stops===1?"":"s")+' · '+fmtInt(e.planned_miles)+' mi planned · arrive '+fmt1(e.arrival_fuel_gallons)+' gal</span></button>';
   });
-  wrap.innerHTML='<table aria-label="Strategy comparison"><thead><tr><th>Plan style</th><th>Pay</th><th>Stops</th><th>Planned</th><th>Arrive with</th></tr></thead><tbody>'+rows+'</tbody></table>';
-  wrap.querySelectorAll("tr[data-strategy]").forEach(row=>{
-    row.addEventListener("click",()=>{
-      const key=row.dataset.strategy;
+  wrap.innerHTML='<table aria-label="Strategy comparison"><thead><tr><th>Plan style</th><th>Estimated purchases</th><th>Stops</th><th>Planned</th><th>Arrive with</th></tr></thead><tbody>'+rows+'</tbody></table><div class="strategy-cards" aria-label="Strategy comparison">'+cards+'</div>';
+  wrap.querySelectorAll("[data-strategy]").forEach(el=>{
+    el.addEventListener("click",()=>{
+      const key=el.dataset.strategy;
       if(key===planState.strategy) return;
       setStrategy(key);
       plan({});
     });
+  });
+  // Strategy selector buttons carry live cost/stops/arrival from the same comparison data.
+  $$(".seg [data-strategy]").forEach(b=>{
+    const key=b.dataset.strategy, e=comp[key];
+    const rec=key==="balanced"?'<span class="rec">RECOMMENDED</span>':"";
+    b.innerHTML=STRATEGY_LABELS[key]+rec+(e&&e.feasible?'<span class="seg-meta">'+fmtMoney(e.en_route_spend_usd)+' · '+fmtInt(e.stops)+' stop'+(e.stops===1?"":"s")+' · arrive '+fmt1(e.arrival_fuel_gallons)+' gal</span>':"");
   });
 }
 function renderFuelChart(data){
@@ -996,19 +1012,28 @@ function renderSummary(data){
   const t=data.totals,r=data.route;
   $("#summary").classList.add("show");
   $("#example-badge").classList.toggle("show",!userPlanned);
-  $("#results-route").innerHTML=esc(shortLabel(data.start))+" → "+esc(shortLabel(data.finish))+' <span class="planned-at">· planned '+fmtClock(app.plannedAt||Date.now())+'</span>';
+  $("#results-route").innerHTML=esc(shortLabel(data.start))+" → "+esc(shortLabel(data.finish))+' <span class="planned-at">· planned at '+fmtClock(app.plannedAt||Date.now())+'</span>';
   $("#route-time").textContent=fmtDuration(r.duration_minutes!=null?r.duration_minutes/60:r.duration_hours);
-  $("#route-dist").textContent=fmtInt(r.distance_miles)+" mi";
+  $("#route-dist").textContent=fmtInt(t.base_route_miles)+" mi route · "+fmtInt(t.planned_miles)+" mi planned with stops";
   $("#route-via").textContent=viaRoads(data)+" · "+t.stops+" fuel stop"+(t.stops===1?"":"s");
   $("#distance-line").textContent=fmtInt(t.base_route_miles)+" mi route + "+fmt1(t.detour_miles_total)+" mi detours = "+fmtInt(t.planned_miles)+" mi planned";
+  // One authoritative selected plan: API strategy drives every highlight below.
+  planState.strategy=data.strategy||planState.strategy;
+  $$(".seg [data-strategy]").forEach(b=>b.classList.toggle("active",b.dataset.strategy===planState.strategy));
   $("#fuel-card-head").textContent=(STRATEGY_LABELS[data.strategy]||"Cheapest")+" fuel plan";
   renderAlternatives(data);
   renderStrategyTable(data);
-  $("#hero-pay").innerHTML="Pay "+fmtMoney(t.en_route_spend_usd)+" <small>at "+fmtInt(t.stops)+" stop"+(t.stops===1?"":"s")+"</small>";
+  const arrivalGal=Number(t.fuel_remaining_on_arrival_gallons||0);
+  $("#hero-pay").innerHTML="Estimated fuel purchases "+fmtMoney(t.en_route_spend_usd)+" <small>at "+fmtInt(t.stops)+" stop"+(t.stops===1?"":"s")+" · arrive with "+fmt1(arrivalGal)+" gal</small>";
   const save=$("#savings");
-  if(!data.fuel_stops.length){save.className="savings zero"; save.textContent="No stops needed — one tank covers this route.";}
-  else if(Number(t.savings_vs_fillup_usd||0)>=1){save.className="savings"; save.textContent="Saves "+fmtMoney(t.savings_vs_fillup_usd)+" ("+Number(t.savings_vs_fillup_pct||0).toFixed(1)+"%) vs filling to full at these same stops";}
-  else{save.className="savings zero"; save.textContent="Arrive with no leftover fuel you paid for.";}
+  const tankGal=Number(data.parameters.tank_gallons||50);
+  const reservePct=tankGal>0?Math.round(arrivalGal/tankGal*100):0;
+  let arrivalMsg;
+  if(!data.fuel_stops.length){arrivalMsg="No stops needed — one tank covers this route. Arrive with "+fmt1(arrivalGal)+" gallons remaining.";}
+  else if(arrivalGal>0.05){arrivalMsg="Arrive with "+fmt1(arrivalGal)+" gallons remaining ("+reservePct+"% tank reserve).";}
+  else{arrivalMsg="Arrives empty — no fuel reserve."+(data.strategy!=="balanced"?" Balanced keeps a reserve.":"");}
+  save.className=arrivalGal>0.05?"savings":"savings zero";
+  save.textContent=arrivalMsg+(Number(t.savings_vs_fillup_usd||0)>=1?" Saves "+fmtMoney(t.savings_vs_fillup_usd)+" ("+Number(t.savings_vs_fillup_pct||0).toFixed(1)+"%) vs filling to full at these stops.":"");
   $("#stop-count").textContent=fmtInt(t.stops);
   $("#stop-sub").textContent=t.stops===0?"no refueling needed":"recommended stops";
   $("#fuel-bought").textContent=fmt1(t.gallons_purchased)+" gal";
