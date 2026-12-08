@@ -126,8 +126,12 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # --- Route Fuel API settings -------------------------------------------------
 # Free, keyless public services (see README for fair-use notes).
+# Routing: OSRM first, Valhalla fallback. Geocoding: Nominatim
+# first, then the local place index, then Photon.
 OSRM_BASE_URL = "https://router.project-osrm.org"
+VALHALLA_BASE_URL = "https://valhalla1.openstreetmap.de"
 NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org"
+PHOTON_BASE_URL = "https://photon.komoot.io"
 HTTP_USER_AGENT = "route-fuel-api/1.0 (Spotter take-home assessment)"
 
 # Vehicle defaults from the assignment.

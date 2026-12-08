@@ -1,7 +1,8 @@
 """End-to-end trip planning: geocode → route(s) → candidates → optimise.
 
-External calls per uncached request: ≤2 Nominatim geocodes + 1 OSRM
-route call (which returns up to three route alternatives). Everything
+External calls per uncached request: ≤2 geocode lookups (Nominatim,
+falling back to the local index and Photon) + 1 routing lookup (OSRM,
+falling back to Valhalla; actual HTTP attempts are counted in meta). Everything
 else is local (station index + optimiser), which is what keeps
 responses fast. Only the computed alternatives are cached (keyed by
 rounded coordinates + parameters); start/finish/parameters are
@@ -21,10 +22,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 from django.core.cache import cache
 
-from .geocoding import GeocodeError, geocode_cache_key, geocode_place, parse_coordinates
+from .geocoding import (
+    GeocodeError, geocode_cache_key, geocode_place, parse_coordinates,
+)
 from .geometry import haversine_miles, simplify_coords
 from .optimizer import InfeasibleRoute, plan_fuel_stops, simulate_fillup
-from .routing import get_routes, route_cache_key
+from .routing import (
+    get_routes, reset_route_call_count, route_call_count, route_cache_key,
+)
 from .stations import catalogue_mean_price, stations_near_route
 from .us_boundary import in_conus
 
@@ -49,10 +54,12 @@ class CoverageError(Exception):
 
 
 def _count_geocode_calls(texts):
-    """Upstream geocode calls these texts will make (0 for cached/coords).
+    """Upstream geocode lookups these texts will make.
 
     Counted from cache state before the lookups run: raw coordinates
     never call upstream, and a cached place name costs no call.
+    Anything else costs one upstream lookup (Nominatim, with the
+    local index and Photon as fallbacks).
     """
     keys = set()
     for text in texts:
@@ -129,7 +136,7 @@ def _route_payload(route_tuple, geometry):
         "distance_miles": round(distance_miles, 1),
         "duration_hours": round(duration_s / 3600, 2),
         "duration_minutes": round(duration_s / 60, 1),
-        "duration_basis": "free-flow, no traffic (OSRM)",
+        "duration_basis": "free-flow, no traffic",
         "geojson": ({"type": "Feature",
                      "properties": {"name": "driving route"},
                      "geometry": shaped} if shaped is not None else None),
@@ -374,9 +381,13 @@ def plan_trip(start_text, finish_text, range_miles, mpg, corridor_miles,
         logger.info("plan cache hit for %s", cache_key)
         computed = cached
     else:
-        route_calls = 0 if cache.get(
-            route_cache_key((s_lat, s_lng), (f_lat, f_lng))) is not None else 1
+        route_cached = cache.get(
+            route_cache_key((s_lat, s_lng), (f_lat, f_lng))) is not None
+        reset_route_call_count()
         route_options = get_routes((s_lat, s_lng), (f_lat, f_lng))
+        # Actual upstream HTTP attempts (retries + fallback included);
+        # a route-cache hit makes none.
+        route_calls = 0 if route_cached else max(1, route_call_count())
         alternatives = []
         first_infeasible = None
         for route_tuple in route_options:

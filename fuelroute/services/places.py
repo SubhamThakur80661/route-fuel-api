@@ -140,6 +140,53 @@ def _tier(place, query):
     return None
 
 
+def nearest_places(lat, lng, limit=3):
+    """Local-index places nearest to (lat, lng), closest first.
+
+    Used to pick on-road waypoints when a long route must be split
+    into provider-sized segments: a catalogue city is guaranteed to
+    sit on the road network, unlike a raw interpolated point.
+    """
+    from .geometry import haversine_miles
+
+    scored = sorted(
+        _get_index(),
+        key=lambda p: haversine_miles(lat, lng, p["lat"], p["lng"]))
+    return [{
+        "name": p["name"], "state": p["state"],
+        "label": f"{p['name']}, {p['state']}",
+        "lat": round(p["lat"], 6), "lng": round(p["lng"], 6),
+        "type": p["type"],
+    } for p in scored[:limit]]
+
+
+def exact_place(name, state_code=None):
+    """Unique exact-name local place, or None.
+
+    Strict counterpart to search_places for geocoding: the normalised
+    name must match exactly. With ``state_code`` the state must match
+    too; without it, a name shared by several states (Springfield)
+    returns None so the caller falls through to a real geocoder.
+    """
+    q = _normalize(name)
+    if not q:
+        return None
+    matches = [p for p in _get_index() if p["_norm"] == q]
+    if state_code:
+        matches = [p for p in matches if p["state"] == state_code]
+    if len(matches) != 1:
+        return None
+    place = matches[0]
+    return {
+        "name": place["name"],
+        "state": place["state"],
+        "label": f"{place['name']}, {place['state']}",
+        "lat": round(place["lat"], 6),
+        "lng": round(place["lng"], 6),
+        "type": place["type"],
+    }
+
+
 def search_places(query, limit=5):
     """Ranked local suggestions for ``query`` (possibly empty list)."""
     q = _normalize(query)

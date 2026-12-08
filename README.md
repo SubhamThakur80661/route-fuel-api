@@ -128,7 +128,7 @@ Response for Dallas → Chicago (route geometry abridged; full body in
                  "excluded_station_ids": [],
                  "assumption": "Vehicle starts with a full tank; en_route_spend_usd is money spent at en-route stops, total_fuel_cost_usd values all fuel burned."},
   "route": {"distance_miles": 925.4, "duration_hours": 17.3, "duration_minutes": 1038.2,
-            "duration_basis": "free-flow, no traffic (OSRM)", "geometry_format": "full",
+            "duration_basis": "free-flow, no traffic", "geometry_format": "full",
             "geojson": {"type": "Feature", "geometry": {"type": "LineString", "coordinates": ["..."]}},
             "steps": ["..."]},
   "fuel_stops": [
@@ -183,8 +183,8 @@ extra spend if that station were removed (`null` when the plan becomes
 infeasible without it), and `route_point_latitude/longitude` give the
 route projection point the detour is measured from. `meta` reports the
 external calls actually made and discloses the price source, so the
-"one routing call" claim (alternatives ride in the same OSRM request)
-and the price provenance are checkable in every response.
+"one routing lookup" claim (alternatives ride in the same provider
+request) and the price provenance are checkable in every response.
 
 Each fuel stop carries `coordinate_precision`: `"poi"` when the station
 was geocoded to its actual location, `"city_centroid"` when only the
@@ -236,7 +236,7 @@ draws the uncovered segment from it):
 | `422` | `outside_coverage` | Endpoint in the USA but outside the contiguous-US road network (e.g. Honolulu) |
 | `422` | `infeasible_route` | A route segment has no station reachable within one tank — segment, gap, suggested range and route geometry included |
 | `422` | `routing_failed` | No driving route exists between the points |
-| `502` | `upstream_unavailable` | Nominatim/OSRM unavailable or malformed (detail stays in server logs) |
+| `502` | `upstream_unavailable` | Every routing/geocoding provider unavailable or malformed (detail stays in server logs) |
 | `429` | `rate_limited` | 30/min planning, 60/min autocomplete |
 
 Real `422` body (Dallas → Chicago with `range_miles: 50`,
@@ -286,8 +286,8 @@ hide at low zoom. Responsive down to phone widths.
 
 ```mermaid
 flowchart LR
-    A[POST /api/route-fuel/] --> B[Nominatim geocode ≤2 calls, cached]
-    B --> C[OSRM driving route — 1 call, cached]
+    A[POST /api/route-fuel/] --> B[Geocode ≤2 lookups: Nominatim → local index → Photon, cached]
+    B --> C[Driving route: OSRM → Valhalla fallback, 1 lookup, cached]
     C --> D[Grid index + projection: 6,582 stations → ~150 candidates]
     D --> E[Detour-aware DP optimizer incl. detour fuel]
     E --> F[GeoJSON route + stops + totals + meta]
@@ -412,13 +412,19 @@ every dropped row is accounted for:
 
 ## Design decisions & limitations
 
-- **Free, keyless APIs only.** OSRM (routing) and Nominatim (geocoding)
-  public instances, used within their fair-use policies (valid
-  User-Agent, ≤1 req/s Nominatim throttle, aggressive caching, one retry
-  with backoff, no bulk runtime use). Upstream failures surface as `502`,
-  never as misleading client errors. For production traffic, self-host
-  OSRM/Nominatim or use a commercial provider — the clients are isolated
-  in `fuelroute/services/routing.py`, `geocoding.py` and `upstream.py`.
+- **Free, keyless APIs only.** Routing: OSRM first, Valhalla fallback
+  (the public OSRM demo server rejects some cloud egress IPs, so the
+  fallback keeps planning up when OSRM will not answer from the
+  deployment's network). Geocoding: Nominatim first (its coordinates
+  stay authoritative), then a strict local place-index match, then
+  Photon. All public instances, used within their
+  fair-use policies (valid User-Agent, ≤1 req/s Nominatim throttle,
+  aggressive caching, one retry with backoff per provider, no bulk
+  runtime use). Upstream failures surface as `502` only when every
+  provider for that step is down, never as misleading client errors.
+  For production traffic, self-host OSRM/Nominatim or use a commercial
+  provider — the clients are isolated in
+  `fuelroute/services/routing.py`, `geocoding.py` and `upstream.py`.
 - **Geocode precision.** Most stations use city centroids, so a station's
   detour can be off by a few miles (more in large metros). This is
   disclosed per stop: the API returns `coordinate_precision`
@@ -441,10 +447,11 @@ every dropped row is accounted for:
   return `400 outside_usa`; US points with no road link to the
   station network (Honolulu, Anchorage…) return
   `422 outside_coverage`.
-- **Route alternatives** come from the same single OSRM call
-  (`alternatives=3`); each is optimized locally and the cheapest-fuel
-  one is selected by default. OSRM times are free-flow (no traffic) and
-  labeled as such.
+- **Route alternatives** come from the same single routing lookup
+  (OSRM `alternatives=3`, or Valhalla `alternates: 2` on fallback);
+  each is optimized locally and the cheapest-fuel one is selected by
+  default. Provider times are free-flow (no traffic) and labeled as
+  such.
 - SQLite + in-memory index suit this scale (6.6k stations); PostGIS would
   be the production upgrade path.
 
@@ -454,7 +461,7 @@ every dropped row is accounted for:
 python manage.py test
 ```
 
-100 tests, fully offline (OSRM/Nominatim mocked): optimizer
+112 tests, fully offline (OSRM/Nominatim/Valhalla/Photon mocked): optimizer
 hand-computed cases including detour traps, optimality vs. brute force
 on 300 random cases, like-for-like savings (Seattle baseline $383.67,
 saving $2.70) and reverse-route consistency, drivable-plan constraints
@@ -485,10 +492,10 @@ fuelroute/
   exceptions.py         unified {"error": ...} envelope
   services/
     planner.py          orchestration + response shaping (alternatives, savings, marginals)
-    geocoding.py        Nominatim client (throttled, cached) + boundary validation
-    places.py           local US place index for autocomplete
+    geocoding.py        Nominatim → local index → Photon (throttled, cached) + boundary validation
+    places.py           local US place index for autocomplete + exact geocode matches
     us_boundary.py      bundled coarse US boundary polygons
-    routing.py          OSRM client, alternatives in one call (cached)
+    routing.py          OSRM → Valhalla fallback, alternatives in one lookup (cached)
     upstream.py         shared upstream HTTP + error handling
     geometry.py         haversine + polyline projection + Douglas-Peucker
     stations.py         grid index + corridor candidates
