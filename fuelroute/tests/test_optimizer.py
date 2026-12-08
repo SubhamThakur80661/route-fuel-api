@@ -515,3 +515,156 @@ class DrivablePlanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def brute_force_lexicographic(cands, total_miles, range_miles, mpg,
+                              step=0.25):
+    """Lexicographic (fewest stops, then cheapest) brute-force optimum.
+
+    Same discretised physics as brute_force_cost, but each state
+    carries a (stops, cost) pair compared lexicographically.
+    Returns (stops, cost) or None if infeasible.
+    """
+    import math
+
+    tank = range_miles / mpg
+    nodes = [(0.0, 0.0, None)] + [
+        (c.mile, c.detour_miles, c.price) for c in cands] + [
+        (total_miles, 0.0, None)]
+    n = len(nodes)
+    max_steps = int(round(tank / step))
+
+    def leg(i, j):
+        return (nodes[j][0] - nodes[i][0]) + nodes[i][1] / 2 + nodes[j][1] / 2
+
+    INF = (10 ** 9, float("inf"))
+    dp = [[INF] * (max_steps + 1) for _ in range(n)]
+    dp[0][max_steps] = (0, 0.0)
+    for i in range(n - 1):
+        for f in range(max_steps + 1):
+            base = dp[i][f]
+            if base == INF:
+                continue
+            fuel = f * step
+            buy_options = [0] if i == 0 else range(1, max_steps - f + 1)
+            for b in buy_options:
+                depart_fuel = fuel + b * step
+                buy_cost = b * step * nodes[i][2] if nodes[i][2] else 0.0
+                stops = base[0] + (1 if b > 0 else 0)
+                for j in range(i + 1, n):
+                    d = leg(i, j)
+                    if d > range_miles + 1e-9:
+                        break
+                    need = d / mpg
+                    if depart_fuel + 1e-9 < need:
+                        continue
+                    f2 = int(math.floor((depart_fuel - need) / step + 1e-9))
+                    cand = (stops, base[1] + buy_cost)
+                    if 0 <= f2 <= max_steps and cand < dp[j][f2]:
+                        dp[j][f2] = cand
+    best = min(dp[n - 1])
+    return None if best == INF else best
+
+
+class StrategyOptimizerTests(unittest.TestCase):
+    def test_fewest_stops_hand_case(self):
+        # Cheapest uses 2 stops ($105); fewest-stops uses 1 ($135).
+        cands = [cand(250, 4.5), cand(450, 3.0), cand(650, 2.0)]
+        cheap = plan_fuel_stops(cands, total_miles=950)
+        self.assertEqual(len(cheap.stops), 2)
+        self.assertAlmostEqual(cheap.total_cost, 105.0)
+        fewest = plan_fuel_stops(
+            cands, total_miles=950, stop_penalty_usd=1_000_000.0)
+        self.assertEqual(len(fewest.stops), 1)
+        self.assertEqual(fewest.stops[0].candidate.mile, 450)
+        self.assertAlmostEqual(fewest.total_cost, 135.0)
+
+    def test_fewest_stops_matches_brute_force_lexicographic(self):
+        rng = random.Random(20261208)
+        checked = 0
+        for trial in range(120):
+            n = rng.randint(1, 6)
+            miles = sorted(rng.sample(range(60, 1400, 20), n))
+            cands = [
+                cand(m, round(rng.uniform(2.6, 5.5), 2),
+                     detour=rng.choice([0.0, 0.0, 4.0, 10.0]))
+                for m in miles
+            ]
+            total = miles[-1] + rng.choice([100, 200, 300, 400])
+            brute = brute_force_lexicographic(cands, total, 500.0, 10.0)
+            try:
+                plan = plan_fuel_stops(
+                    cands, total, 500.0, 10.0,
+                    stop_penalty_usd=1_000_000.0)
+            except InfeasibleRoute:
+                self.assertIsNone(brute, f"trial {trial}")
+                continue
+            self.assertIsNotNone(brute, f"trial {trial}")
+            # Continuous optimiser never needs more stops than the
+            # floored-grid brute force; with equal stops its cost is
+            # at most the brute-force cost (within grid slack below).
+            self.assertLessEqual(len(plan.stops), brute[0],
+                                 f"trial {trial}: stops")
+            if len(plan.stops) == brute[0]:
+                self.assertLessEqual(plan.total_cost, brute[1] + 1e-6,
+                                     f"trial {trial}: cost")
+                self.assertLessEqual(brute[1] - plan.total_cost, 4.0,
+                                     f"trial {trial}: slack")
+            checked += 1
+        self.assertGreater(checked, 40)
+
+    def test_balanced_detour_penalty_changes_choice(self):
+        # A is cheaper per gallon but 40 mi off-route; B is on-route.
+        a = cand(450, 2.70, detour=40.0, name="DetourCheap")
+        b = cand(460, 3.10, detour=0.0, name="OnRoute")
+        cheap = plan_fuel_stops([a, b], total_miles=900)
+        self.assertEqual([s.candidate.name for s in cheap.stops],
+                         ["DetourCheap"])
+        balanced = plan_fuel_stops(
+            [a, b], total_miles=900, stop_penalty_usd=8.0,
+            detour_penalty_usd_per_mile=1.0)
+        self.assertEqual([s.candidate.name for s in balanced.stops],
+                         ["OnRoute"])
+
+    def test_balanced_reserve_and_min_purchase(self):
+        plan = plan_fuel_stops(
+            [cand(450, 3.0)], total_miles=900,
+            arrival_reserve_gallons=5.0, min_purchase_gallons=3.0,
+            min_stop_arrival_gallons=2.0, stop_penalty_usd=8.0,
+            detour_penalty_usd_per_mile=1.0)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 45.0)
+        self.assertAlmostEqual(plan.arrival_fuel_gallons, 5.0)
+        # A 0.5-gal top-up (for a 0.5-gal reserve) rounds up to the
+        # 3-gal minimum purchase.
+        plan = plan_fuel_stops(
+            [cand(480, 3.0)], total_miles=500, min_purchase_gallons=3.0,
+            arrival_reserve_gallons=0.5)
+        self.assertAlmostEqual(plan.stops[0].gallons_bought, 3.0)
+        self.assertAlmostEqual(plan.arrival_fuel_gallons, 3.0)
+
+    def test_plan_legs_sum_and_tight_flag(self):
+        from fuelroute.services.optimizer import plan_legs
+
+        plan = plan_fuel_stops([cand(480, 3.0)], total_miles=900)
+        legs = plan_legs(plan, 900.0, range_miles=500.0)
+        self.assertEqual(len(legs), 2)
+        self.assertAlmostEqual(
+            sum(l["planned_miles"] for l in legs), plan.miles_driven)
+        # 480 mi leg uses 96% of the 500 mi range: tight.
+        self.assertTrue(legs[0]["tight"])
+        self.assertFalse(legs[1]["tight"])
+
+    def test_simulate_sequence_feasibility_recheck(self):
+        from fuelroute.services.optimizer import (
+            sequence_feasible, simulate_sequence)
+
+        seq = [cand(450, 3.0, detour=20.0)]
+        stops, fuel, miles = simulate_sequence(
+            seq, 900.0, 50.0, 10.0, 50.0)
+        self.assertTrue(sequence_feasible(stops, fuel, 50.0))
+        self.assertAlmostEqual(miles, 920.0)
+        # A much larger real detour makes the leg infeasible.
+        bad = [cand(450, 3.0, detour=200.0)]
+        stops, fuel, miles = simulate_sequence(
+            bad, 900.0, 50.0, 10.0, 50.0)
+        self.assertFalse(sequence_feasible(stops, fuel, 50.0))

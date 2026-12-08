@@ -2,7 +2,7 @@
 from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from fuelroute.models import Station
@@ -54,6 +54,7 @@ def fake_geocode(text):
     return table[text]
 
 
+@override_settings(REAL_DETOURS_ENABLED=False)
 class RouteFuelApiTests(TestCase):
     def setUp(self):
         from django.core.cache import cache
@@ -277,8 +278,9 @@ class RouteFuelApiTests(TestCase):
         self.assertEqual(meta["external_calls"], {"geocodes": 2, "routes": 1})
         self.assertEqual(
             meta["price_source"],
-            "OPIS dataset supplied with the assignment (observation date "
-            "and fuel type not specified; treated as USD/gallon)")
+            "OPIS snapshot dataset — fuel type & observation date not "
+            "specified in source; demo prices, not live (treated as "
+            "USD/gallon)")
 
         # Plan cache hit: no route call is made for the repeat request.
         second = self.client.post(
@@ -315,6 +317,7 @@ class RouteFuelApiTests(TestCase):
         self.assertIn("error", resp.json())
 
 
+@override_settings(REAL_DETOURS_ENABLED=False)
 class PartialStartReserveApiTests(TestCase):
     """initial_fuel_fraction / arrival_reserve_gallons / precision /
     throttling behaviour, on the same mocked 900/300-mile routes."""
@@ -515,6 +518,7 @@ def fake_two_routes(start, finish):
     ]
 
 
+@override_settings(REAL_DETOURS_ENABLED=False)
 class AuditFixApiTests(TestCase):
     """P0 audit fixes: labels, US validation, alternatives, marginals."""
 
@@ -835,3 +839,209 @@ class GeocodeSuggestTests(TestCase):
             "60/min")
         cls = resolve("/api/geocode-suggest/").func.cls
         self.assertEqual(cls.throttle_classes, [GeocodeSuggestThrottle])
+
+
+@override_settings(REAL_DETOURS_ENABLED=False)
+class StrategyApiTests(TestCase):
+    """Strategies, distance reconciliation, tank mode, warnings."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+        Station.objects.create(
+            opis_id="1", name="Cheap Stop", city="Midway", state="OK",
+            price=Decimal("3.0000"), latitude=35.0, longitude=-92.25,
+            geocode_precision=Station.PRECISION_NOMINATIM,
+        )
+        Station.objects.create(
+            opis_id="2", name="Pricey Stop", city="Early", state="OK",
+            price=Decimal("4.5000"), latitude=35.0, longitude=-94.83,
+            geocode_precision=Station.PRECISION_NOMINATIM,
+        )
+
+    def _post(self, body):
+        with patch("fuelroute.services.planner.geocode_place",
+                   side_effect=fake_geocode), \
+             patch("fuelroute.services.planner.get_routes",
+                   side_effect=fake_routes):
+            return self.client.post("/api/route-fuel/", body, format="json")
+
+    def test_distance_reconciliation_and_legs(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        t = data["totals"]
+        self.assertAlmostEqual(t["base_route_miles"], 900.0, delta=0.2)
+        self.assertAlmostEqual(
+            t["base_route_miles"] + t["detour_miles_total"],
+            t["planned_miles"], delta=0.11)
+        self.assertAlmostEqual(t["planned_miles"],
+                               t["miles_driven_incl_detours"], delta=0.11)
+        legs = data["legs"]
+        self.assertEqual(len(legs), len(data["fuel_stops"]) + 1)
+        self.assertAlmostEqual(
+            sum(l["planned_miles"] for l in legs), t["planned_miles"],
+            delta=0.11)
+        self.assertEqual(data["alternatives"][0]["legs"], legs)
+
+    def test_strategy_comparison_block(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        data = resp.json()
+        self.assertEqual(data["strategy"], "cheapest")
+        comp = data["strategy_comparison"]
+        self.assertEqual(set(comp), {"cheapest", "fewest_stops", "balanced"})
+        for entry in comp.values():
+            self.assertTrue(entry["feasible"])
+            self.assertIn("planned_miles", entry)
+            self.assertIn("arrival_fuel_gallons", entry)
+        self.assertLessEqual(comp["fewest_stops"]["stops"],
+                             comp["cheapest"]["stops"])
+        self.assertLessEqual(comp["cheapest"]["en_route_spend_usd"],
+                             comp["fewest_stops"]["en_route_spend_usd"] + 0.01)
+
+    def test_fewest_stops_strategy_echo(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "strategy": "fewest_stops"})
+        data = resp.json()
+        self.assertEqual(data["strategy"], "fewest_stops")
+        self.assertEqual(data["parameters"]["strategy"], "fewest_stops")
+        self.assertEqual(
+            data["parameters"]["strategy_params"]["stop_penalty_usd"],
+            "lexicographic")
+
+    def test_balanced_reserve_and_params(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "strategy": "balanced"})
+        data = resp.json()
+        sp = data["parameters"]["strategy_params"]
+        self.assertEqual(sp["arrival_reserve_gallons"], 5.0)
+        self.assertEqual(sp["min_purchase_gallons"], 3.0)
+        self.assertEqual(sp["stop_penalty_usd"], 8.0)
+        self.assertEqual(sp["detour_penalty_usd_per_mile"], 1.0)
+        self.assertGreaterEqual(
+            data["totals"]["fuel_remaining_on_arrival_gallons"], 4.99)
+        for s in data["fuel_stops"]:
+            self.assertGreaterEqual(s["gallons_bought"], 2.99)
+            self.assertGreaterEqual(s["fuel_on_arrival_gallons"], 1.99)
+
+    def test_arrival_reserve_pct(self):
+        # 10% of the 50-gal tank = 5 gal reserve (the route's last
+        # stop caps arrival at 5 gal, so higher pcts are infeasible).
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "arrival_reserve_pct": 10})
+        data = resp.json()
+        self.assertEqual(
+            data["parameters"]["strategy_params"]
+            ["arrival_reserve_gallons"], 5.0)
+        self.assertGreaterEqual(
+            data["totals"]["fuel_remaining_on_arrival_gallons"], 4.99)
+
+    def test_invalid_strategy_rejected(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "strategy": "fastest"})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_tank_input_mode(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "tank_gallons": 50, "starting_fuel_pct": 100})
+        self.assertEqual(resp.status_code, 200)
+        params = resp.json()["parameters"]
+        self.assertEqual(params["tank_input_mode"], "tank")
+        self.assertEqual(params["range_miles"], 500.0)
+        self.assertEqual(params["tank_gallons"], 50.0)
+        self.assertEqual(params["initial_fuel_gallons"], 50.0)
+
+    def test_tank_mode_derived_range_validation(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "tank_gallons": 2, "mpg": 3})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_starting_fuel_pct_overrides_fraction(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City",
+                           "starting_fuel_pct": 50})
+        # 25 gal cannot reach the first station (~300 mi): 422.
+        self.assertEqual(resp.status_code, 422)
+
+    def test_tight_leg_warning(self):
+        Station.objects.all().delete()
+        # Station at route mile ~480 of 900 (96% of the 500-mi range).
+        Station.objects.create(
+            opis_id="9", name="Far Stop", city="Far", state="OK",
+            price=Decimal("3.0000"), latitude=35.0, longitude=-91.73,
+            geocode_precision=Station.PRECISION_NOMINATIM,
+        )
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        codes = [w["code"] for w in data["warnings"]]
+        self.assertIn("tight_leg", codes)
+        self.assertTrue(data["fuel_stops"][0]["tight_leg_in"])
+        self.assertTrue(data["legs"][0]["tight"])
+
+    def test_stop_payload_honesty_fields(self):
+        resp = self._post({"start": "Start City", "finish": "Finish City"})
+        stop = resp.json()["fuel_stops"][0]
+        self.assertEqual(stop["coordinate_confidence"], "Verified POI")
+        self.assertEqual(stop["detour_source"], "estimate")
+        self.assertIn("detour_display", stop)
+
+
+class RealDetourApiTests(TestCase):
+    """Road-network detour re-measurement + feasibility fallback."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient()
+        Station.objects.create(
+            opis_id="1", name="Cheap Stop", city="Midway", state="OK",
+            price=Decimal("3.0000"), latitude=35.0, longitude=-92.25,
+            geocode_precision=Station.PRECISION_NOMINATIM,
+        )
+
+    def _post(self, detour_side_effect, extra=None):
+        body = {"start": "Start City", "finish": "Finish City"}
+        body.update(extra or {})
+        with patch("fuelroute.services.planner.geocode_place",
+                   side_effect=fake_geocode), \
+             patch("fuelroute.services.planner.get_routes",
+                   side_effect=fake_routes), \
+             patch("fuelroute.services.planner.road_detour_miles",
+                   side_effect=detour_side_effect):
+            return self.client.post("/api/route-fuel/", body, format="json")
+
+    def test_road_detour_applied(self):
+        # min_purchase 45 rounds the 40-gal purchase up, leaving
+        # slack that absorbs the 6-mile road detour: the plan stays
+        # feasible, spend is unchanged, planned miles adopt the
+        # road detour.
+        resp = self._post(lambda rp, st: 6.0,
+                          extra={"min_purchase_gallons": 45})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["detour_source"], "road_network")
+        self.assertFalse(data["detour_fallback"])
+        self.assertAlmostEqual(data["totals"]["detour_miles_total"], 6.0)
+        self.assertAlmostEqual(data["totals"]["planned_miles"], 906.0)
+        self.assertAlmostEqual(data["totals"]["en_route_spend_usd"], 135.0)
+        self.assertEqual(data["fuel_stops"][0]["detour_source"],
+                         "road_network")
+
+    def test_infeasible_road_detour_falls_back(self):
+        resp = self._post(lambda rp, st: 200.0)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["detour_source"], "estimate")
+        self.assertTrue(data["detour_fallback"])
+        self.assertIn("detour_estimate_fallback",
+                      [w["code"] for w in data["warnings"]])
+        self.assertAlmostEqual(data["totals"]["planned_miles"], 900.0,
+                               delta=1.0)
+
+    def test_unavailable_road_detour_falls_back(self):
+        resp = self._post(lambda rp, st: None)
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data["detour_fallback"])
+        self.assertEqual(data["detour_source"], "estimate")

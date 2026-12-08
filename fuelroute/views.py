@@ -138,6 +138,12 @@ def route_fuel(request):
             exclude_station_ids=data["exclude_station_ids"],
             route_index=data["route_index"],
             geometry=data["geometry"],
+            strategy=data["strategy"],
+            arrival_reserve_pct=(
+                data["arrival_reserve_pct"] / 100.0
+                if data["arrival_reserve_pct"] is not None else None),
+            tank_input_mode=(
+                "tank" if data["tank_gallons"] is not None else "range"),
         )
     except GeocodeError as exc:
         code = ("outside_usa" if "outside the USA" in str(exc)

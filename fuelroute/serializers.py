@@ -75,8 +75,49 @@ class RouteFuelRequestSerializer(serializers.Serializer):
         help_text="Route geometry detail: full GeoJSON, simplified "
                   "(Douglas-Peucker, ~45 m tolerance), or none.",
     )
+    strategy = serializers.ChoiceField(
+        choices=["cheapest", "fewest_stops", "balanced"],
+        required=False, default="cheapest",
+        help_text="Planning strategy: cheapest (min spend, default), "
+                  "fewest_stops (fewest stops, then cheapest), or "
+                  "balanced (spend + $8/stop + $1.00/detour-mile, "
+                  "10% arrival reserve, ≥3-gal purchases).",
+    )
+    tank_gallons = serializers.FloatField(
+        required=False, allow_null=True, default=None,
+        min_value=2, max_value=500,
+        help_text="Tank capacity in gallons. When given, range is "
+                  "derived as tank_gallons × mpg (tank input mode).",
+    )
+    starting_fuel_pct = serializers.FloatField(
+        required=False, allow_null=True, default=None,
+        min_value=0, max_value=100,
+        help_text="Starting fuel as a percent of the tank (0–100); "
+                  "overrides initial_fuel_fraction when given.",
+    )
+    arrival_reserve_pct = serializers.FloatField(
+        required=False, allow_null=True, default=None,
+        min_value=0, max_value=100,
+        help_text="Arrival reserve as a percent of the tank (0–100); "
+                  "raises arrival_reserve_gallons. Balanced "
+                  "defaults to 10%.",
+    )
 
     def validate(self, attrs):
+        # Tank input mode: tank_gallons × mpg defines the range.
+        if attrs.get("tank_gallons") is not None:
+            derived_range = attrs["tank_gallons"] * attrs["mpg"]
+            if not 10 <= derived_range <= 3000:
+                raise serializers.ValidationError({
+                    "tank_gallons": (
+                        f"tank_gallons × mpg gives a "
+                        f"{derived_range:.0f}-mile range; it must be "
+                        "between 10 and 3000 miles."),
+                })
+            attrs["range_miles"] = derived_range
+        if attrs.get("starting_fuel_pct") is not None:
+            attrs["initial_fuel_fraction"] = (
+                attrs["starting_fuel_pct"] / 100.0)
         tank_gallons = attrs["range_miles"] / attrs["mpg"]
         for field in ("arrival_reserve_gallons",
                       "min_stop_arrival_gallons",

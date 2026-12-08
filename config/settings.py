@@ -132,6 +132,10 @@ OSRM_BASE_URL = "https://router.project-osrm.org"
 VALHALLA_BASE_URL = "https://valhalla1.openstreetmap.de"
 NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org"
 PHOTON_BASE_URL = "https://photon.komoot.io"
+# Re-measure recommended stops' detours on the road network after
+# optimisation (one cached lookup per chosen stop). Tests disable
+# this to stay offline; production keeps it on.
+REAL_DETOURS_ENABLED = True
 HTTP_USER_AGENT = "route-fuel-api/1.0 (Spotter take-home assessment)"
 
 # Vehicle defaults from the assignment.

@@ -525,3 +525,89 @@ def get_routes(start_latlng, finish_latlng):
 def get_route(start_latlng, finish_latlng):
     """Return the first (fastest) route option; see get_routes."""
     return get_routes(start_latlng, finish_latlng)[0]
+
+
+# --- Road-network detours for chosen stops ----------------------------------
+# The optimiser plans with corridor estimates (2 x perpendicular
+# distance). For the stops a plan actually recommends, the detour is
+# re-measured on the road network: route point -> station -> route
+# point in one provider lookup (OSRM three-point route, Valhalla
+# three-location route as fallback), cached per station + route
+# point. Failures return None so the caller can fall back to the
+# estimate plan and flag it — a detour lookup must never fail a plan.
+
+def _detour_cache_key(route_point_latlng, station_latlng):
+    (r_lat, r_lng), (s_lat, s_lng) = route_point_latlng, station_latlng
+    raw = f"{r_lat:.4f},{r_lng:.4f}<->{s_lat:.4f},{s_lng:.4f}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return f"detour1:{digest[:32]}"
+
+
+def _osrm_detour_miles(route_point_latlng, station_latlng):
+    (r_lat, r_lng), (s_lat, s_lng) = route_point_latlng, station_latlng
+    url = (
+        f"{settings.OSRM_BASE_URL}/route/v1/driving/"
+        f"{r_lng},{r_lat};{s_lng},{s_lat};{r_lng},{r_lat}"
+    )
+    _status, payload = get_json(
+        url,
+        params={"overview": "false", "steps": "false"},
+        headers={"User-Agent": settings.HTTP_USER_AGENT},
+        timeout=30,
+        service="Routing",
+        on_attempt=_count_attempt,
+    )
+    if not isinstance(payload, dict) or payload.get("code") != "Ok" \
+            or not payload.get("routes"):
+        raise RoutingError("No driving detour found.")
+    return float(payload["routes"][0]["distance"]) / METERS_PER_MILE
+
+
+def _valhalla_detour_miles(route_point_latlng, station_latlng):
+    (r_lat, r_lng), (s_lat, s_lng) = route_point_latlng, station_latlng
+    status, payload = post_json(
+        f"{settings.VALHALLA_BASE_URL}/route",
+        payload={
+            "locations": [{"lat": r_lat, "lon": r_lng},
+                          {"lat": s_lat, "lon": s_lng},
+                          {"lat": r_lat, "lon": r_lng}],
+            "costing": "auto",
+            "directions_options": {"units": "miles"},
+        },
+        headers={"User-Agent": settings.HTTP_USER_AGENT},
+        timeout=30,
+        service="Routing",
+        on_attempt=_count_attempt,
+    )
+    if not isinstance(payload, dict) or status == 400 \
+            or "trip" not in payload:
+        raise RoutingError("No driving detour found.")
+    return float(payload["trip"]["summary"]["length"])
+
+
+def road_detour_miles(route_point_latlng, station_latlng):
+    """Round-trip road detour (route point -> station -> route point).
+
+    Returns miles, or None when no provider can measure it (the
+    caller falls back to the corridor estimate and flags the plan).
+    Cached per station + route point; upstream attempts are counted
+    for ``route_call_count()``.
+    """
+    key = _detour_cache_key(route_point_latlng, station_latlng)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    try:
+        miles = _osrm_detour_miles(route_point_latlng, station_latlng)
+    except (UpstreamError, RoutingError, KeyError, TypeError, ValueError):
+        try:
+            miles = _valhalla_detour_miles(
+                route_point_latlng, station_latlng)
+        except (UpstreamError, RoutingError, KeyError, TypeError,
+                ValueError):
+            logger.warning(
+                "road detour unavailable for station %s; "
+                "estimate will be used", station_latlng)
+            return None
+    cache.set(key, miles)
+    return miles

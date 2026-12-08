@@ -4,8 +4,10 @@
 the route, then computes the minimum-cost set of fuel stops for a vehicle
 with a 500-mile tank range at 10 mpg, using the supplied OPIS fuel-price
 dataset. The optimizer is a detour-aware dynamic program (not greedy):
-the stop sequence is optimal on a 0.1-gallon grid under the straight-line
-detour model, purchases are then refined continuously, and the DP core
+the stop sequence is optimal on a 0.1-gallon grid under the corridor
+detour model, purchases are then refined continuously, and recommended
+stops' detours are re-measured on the road network with a feasibility
+re-check, and the DP core
 is verified against an independent brute-force solver on 300 random
 cases. Route alternatives from a single routing call are compared by
 fuel cost, and every stop carries a marginal proof — what removing it
@@ -60,12 +62,77 @@ reachable after it, so topping up there beats carrying Springfield fuel
 the whole way. The response proves each stop earns its place:
 `marginal_saving_usd` re-runs the optimizer without that station
 (removing Strafford costs +$0.03; removing Springfield costs +$0.00 —
-an equal-cost station nearby takes over). The demo's **Safe plan**
-toggle (5-gal arrival reserve, ≥2 gal at every stop, ≥5-gal purchases,
-$3 per stop in the objective) removes such micro-stops and the
+an equal-cost station nearby takes over). The demo's **Balanced** strategy (see
+[Strategies](#strategies)) removes such micro-stops and the
 arrive-empty stops the raw optimum prefers on Seattle → Denver, where
 three stops are reached with essentially zero gallons — optimal on
 paper, fragile on the road.
+
+## Strategies
+
+The `strategy` parameter selects the planning objective. Every strategy
+enforces the same hard constraints — station reachability, tank
+capacity, non-negative purchases, detour fuel counted — and differs
+only in what it optimizes. All three are computed for every route
+alternative and returned in `strategy_comparison`, so a caller can show
+the trade-off without extra requests. The API default is `cheapest`;
+the demo defaults to `balanced` and marks it Recommended.
+
+| Strategy | Objective | Extra constraints |
+|---|---|---|
+| `cheapest` (API default) | Minimum money spent at stops | — |
+| `fewest_stops` | Fewest stops first, then minimum spend (lexicographic; implemented as a stop penalty large enough to dominate any fuel-price difference, and verified against a brute-force lexicographic solver on random small networks) | — |
+| `balanced` (demo default) | Spend + **$8 per stop** + **$1.00 per detour mile** (detour time valued at $30/h ÷ 30 mph) | Arrival reserve ≥ 10% of tank (configurable via `arrival_reserve_pct`), ≥ 2 gal on arrival at every stop, purchases ≥ 3 gal |
+
+Weights live in one place: `STRATEGIES` / `BALANCED_*` constants in
+`fuelroute/services/planner.py`. Explicit request parameters
+(`arrival_reserve_gallons`, `min_stop_arrival_gallons`,
+`min_purchase_gallons`, `stop_penalty_usd`) can only *raise* the
+Balanced floors, never lower them. The earlier Safe-plan toggle was
+folded into Balanced — one control, no duplication.
+
+Dallas → Chicago at defaults (500 mi range, 10 mpg), measured against
+the live router:
+
+| Strategy | Pay | Stops | Planned | Arrive with |
+|---|---:|---:|---:|---:|
+| Cheapest | $124.88 | 2 | 930.5 mi | 0.0 gal |
+| Fewest stops | $127.08 | 1 | 925.6 mi | 0.0 gal |
+| Balanced | $141.56 | 2 | 925.9 mi | 5.0 gal |
+
+### Distance definitions
+
+`base_route_miles` is the routed distance with no fuel stops.
+`detour_miles_total` is the sum of stop detours (route point → station
+→ route point). `planned_miles = base_route_miles +
+detour_miles_total`, and `legs[]` breaks the trip into per-leg planned
+distances (each leg includes its destination stop's detour; the legs
+sum to `planned_miles` exactly). Any leg at ≥ 95% of full-tank range
+is flagged in `warnings[]` as a `tight_leg` ("Tight leg — little
+margin" in the demo).
+
+### Real road detours
+
+The optimizer works with corridor detour estimates (2 × straight-line
+distance). After optimization, each *recommended* stop whose
+coordinates are POI-verified gets a road-network detour from the
+routing provider (route point → station → route point, cached per
+station + route point). Purchases stay as planned; the plan is
+re-simulated with the real detours and adopted only if it stays
+feasible (stop arrivals, tank capacity, arrival reserve). Otherwise
+the estimate plan is returned with `detour_fallback: true` and a
+warning — the response always says which detour basis it used
+(`detour_source`). City-centroid stations keep estimate detours,
+displayed as a range (0.7×–1.4×) because their coordinates are
+city-level, not the station's. Detour lookups count in
+`meta.external_calls`.
+
+### Data honesty
+
+Prices come from the OPIS snapshot dataset supplied with the
+assignment: **fuel type and observation date are not specified in the
+source; demo prices, not live.** Each stop carries
+`coordinate_confidence` — `Verified POI` or `Approximate city-level`.
 
 ## Quick start
 
@@ -106,7 +173,11 @@ in `samples/`.
 | `initial_fuel_fraction` | number | 1.0 | Starting fuel as a fraction of the tank (0–1). `0` is feasible only if a station is reachable at the start point, else `422` |
 | `arrival_reserve_gallons` | number | 0 | Fuel that must remain on arrival (0 to tank size); the plan buys extra to honour it |
 | `start_label` / `finish_label` | string | — | Human-readable endpoint labels (e.g. from autocomplete); echoed as `start.query`/`finish.query` so coordinates are never shown as names. Responses also carry `input_type`: `"place"` or `"coordinates"` |
-| `min_stop_arrival_gallons` | number | 0 | Minimum fuel on board when arriving at every stop (drivable plans; the demo's Safe plan uses 2) |
+| `min_stop_arrival_gallons` | number | 0 | Minimum fuel on board when arriving at every stop (drivable plans; Balanced uses 2) |
+| `strategy` | string | `"cheapest"` | `cheapest` · `fewest_stops` · `balanced` (see Strategies) |
+| `arrival_reserve_pct` | number | — | Arrival reserve as % of tank (0–100); Balanced defaults to 10 |
+| `tank_gallons` | number | — | Tank-input mode: tank size in gallons; range = tank × mpg (overrides `range_miles`) |
+| `starting_fuel_pct` | number | — | Starting fuel as % of tank (0–100); overrides `initial_fuel_fraction` |
 | `min_purchase_gallons` | number | 0 | Purchases are rounded up to at least this many gallons; stops that cannot reach it are dropped when the route still bridges |
 | `stop_penalty_usd` | number | 0 | Fixed cost per stop in the optimizer objective (spend is still reported separately), so micro-stops must earn their place |
 | `exclude_station_ids` | string[] | [] | OPIS IDs to exclude — powers the demo's "Skip stop" re-plan |
@@ -264,7 +335,9 @@ Interactive Google Maps-style demo: directions panel with local-index
 autocomplete (two-line suggestions, matched-prefix highlight, recent
 routes on focus, auto-replan on select), swap with auto-replan, and a
 live-GPS origin; vehicle controls (range/mpg/corridor sliders with
-numeric entry, starting fuel, arrival reserve, and a **Safe plan**
+numeric entry, starting fuel, arrival reserve, **strategy selector**
+(Cheapest / Fewest stops / Balanced with a comparison table),
+Range-vs-Tank vehicle input modes,
 toggle) wired straight to the API parameters. Any input change after a
 plan marks it stale immediately ("Inputs changed — plan again to
 update fuel stops", Preview disabled); Clear resets to the empty
@@ -461,7 +534,7 @@ every dropped row is accounted for:
 python manage.py test
 ```
 
-112 tests, fully offline (OSRM/Nominatim/Valhalla/Photon mocked): optimizer
+132 tests, fully offline (OSRM/Nominatim/Valhalla/Photon mocked): optimizer
 hand-computed cases including detour traps, optimality vs. brute force
 on 300 random cases, like-for-like savings (Seattle baseline $383.67,
 saving $2.70) and reverse-route consistency, drivable-plan constraints
@@ -478,7 +551,8 @@ API/upstream error paths. The plain `python manage.py test` command
 works on a fresh clone (a throwaway SECRET_KEY is used only under the
 test runner). The demo is covered by a 71-check Playwright matrix
 (`verify-v9.py` in the assessment workspace): savings, autocomplete,
-stale discipline, Safe plan, 422 gap highlight, preview-drive zoom,
+stale discipline, strategy switching + comparison table,
+tank input mode, tight-leg badges, 422 gap highlight, preview-drive zoom,
 deep links, alternatives, skip-stop, mobile layout.
 
 ## Project layout

@@ -395,6 +395,27 @@ body.zoom-low .fuel-label{display:none}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s!important;transition-duration:.001s!important}
 }
+
+.seg{display:flex;background:#f1f3f4;border-radius:999px;padding:3px;gap:2px}
+.seg button{flex:1;border:none;background:transparent;border-radius:999px;padding:8px 6px;font-size:12.5px;font-weight:500;color:var(--ink-2);cursor:pointer;min-height:36px}
+.seg button.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(60,64,67,.25)}
+.seg button .rec{display:block;font-size:9.5px;font-weight:700;color:#137333;letter-spacing:.02em}
+.mode-toggle-row{display:flex;align-items:center;gap:10px;margin:2px 0 8px}
+.mode-toggle-row .mt-label{font-size:12.5px;font-weight:500;color:var(--ink)}
+.mode-toggle-row .seg{flex:1}
+.strategy-block{padding:10px 16px 4px;border-top:1px solid var(--line-2)}
+.strategy-label{font-size:12.5px;font-weight:500;color:var(--ink);margin-bottom:6px}
+.strategy-sub{font-size:11.5px;color:var(--ink-2);margin-top:6px;line-height:1.45}
+.distance-line{font-size:13px;color:var(--ink);margin-top:4px;font-weight:500}
+.strategy-table{margin-top:12px;border:1px solid var(--line-2);border-radius:10px;overflow:hidden}
+.strategy-table table{width:100%;border-collapse:collapse;font-size:12.5px}
+.strategy-table th{text-align:left;font-size:10.5px;color:var(--ink-2);font-weight:600;padding:7px 10px;background:#f8f9fa}
+.strategy-table td{padding:8px 10px;border-top:1px solid var(--line-2);color:var(--ink)}
+.strategy-table tr[data-strategy]{cursor:pointer}
+.strategy-table tr.selected td{background:#e8f0fe;font-weight:600}
+.strategy-table .rec-badge{color:#137333;font-size:10px;font-weight:700}
+.tight-badge{display:inline-block;background:#fef7e0;color:#b06000;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:600;margin:4px 0 0 0}
+.conf-badge{display:inline-block;background:#e6f4ea;color:#137333;border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:600;margin-left:6px;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -429,16 +450,26 @@ body.zoom-low .fuel-label{display:none}
         <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="vehicle-body" id="vehicle-body">
-        <div class="slider-row"><div class="slider-head"><label for="range">Tank range</label><span class="num-wrap"><input class="num-in" type="number" id="range-num" min="50" max="1500" step="10" value="500" aria-label="Tank range in miles"> mi</span></div><input type="range" id="range" min="50" max="1000" step="10" value="500"></div>
+        <div class="mode-toggle-row"><span class="mt-label">Vehicle input</span><div class="seg" role="group" aria-label="Vehicle input mode"><button type="button" id="mode-range" class="active">Range</button><button type="button" id="mode-tank">Tank</button></div></div>
+        <div class="slider-row" id="range-row"><div class="slider-head"><label for="range">Tank range</label><span class="num-wrap"><input class="num-in" type="number" id="range-num" min="50" max="1500" step="10" value="500" aria-label="Tank range in miles"> mi</span></div><input type="range" id="range" min="50" max="1000" step="10" value="500"></div>
+        <div class="slider-row" id="tank-row" style="display:none"><div class="slider-head"><label for="tank-gal-in">Tank size</label><span class="num-wrap"><input class="num-in" type="number" id="tank-num" min="5" max="200" step="1" value="50" aria-label="Tank size in gallons"> gal</span></div><input type="range" id="tank-gal-in" min="5" max="200" step="1" value="50"></div>
         <div class="slider-row"><div class="slider-head"><label for="mpg">Fuel economy</label><span class="num-wrap"><input class="num-in" type="number" id="mpg-num" min="3" max="40" step="0.5" value="10" aria-label="Fuel economy in mpg"> mpg</span></div><input type="range" id="mpg" min="3" max="40" step="0.5" value="10"></div>
         <div class="slider-row"><div class="slider-head"><label for="corridor">Max detour to a station</label><span class="num-wrap"><input class="num-in" type="number" id="corridor-num" min="1" max="25" step="0.5" value="5" aria-label="Max detour in miles"> mi</span></div><div class="slider-sub">straight-line estimate · detour fuel included in plan</div><input type="range" id="corridor" min="1" max="25" step="0.5" value="5"></div>
         <div class="slider-row"><div class="slider-head"><label for="initial-fuel">Starting fuel</label><b><span id="initial-fuel-val">100</span>%</b></div><input type="range" id="initial-fuel" min="0" max="100" step="5" value="100"></div>
         <div class="slider-row"><div class="slider-head"><label for="reserve">Arrival reserve</label><b><span id="reserve-val">0</span> gal</b></div><input type="range" id="reserve" min="0" max="20" step="0.5" value="0"></div>
-        <label class="safe-row" for="safe-plan"><input type="checkbox" id="safe-plan"><span><span class="safe-main">Safe plan</span><span class="safe-sub">Arrive with 5 gal reserve · every stop reached with ≥2 gal · no purchases under 5 gal · $3 per stop so micro-stops must earn their place</span></span></label>
-        <div class="tank-line">Tank = <b id="tank-gal">50.0 gal</b> (range ÷ mpg)</div>
+        <div class="tank-line" id="tank-line">Tank = <b id="tank-gal">50.0 gal</b> (range ÷ mpg)</div>
+      </div>
+      <div class="strategy-block">
+        <div class="strategy-label">Plan style</div>
+        <div class="seg" role="group" aria-label="Planning strategy">
+          <button type="button" data-strategy="cheapest">Cheapest</button>
+          <button type="button" data-strategy="fewest_stops">Fewest stops</button>
+          <button type="button" data-strategy="balanced" class="active">Balanced<span class="rec">RECOMMENDED</span></button>
+        </div>
+        <div class="strategy-sub" id="strategy-sub">Balanced: keeps a 10% arrival reserve, avoids micro-stops ($8 per stop + detour-time cost), no purchases under 3 gal.</div>
       </div>
       <div class="plan-actions">
-        <button class="btn btn-primary" id="plan" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="plan-text">Find my cheapest fuel stops</span></button>
+        <button class="btn btn-primary" id="plan" type="button"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="plan-text">Find my fuel stops</span></button>
         <button class="btn btn-ghost" id="clear" type="button">Clear</button>
       </div>
       <div class="plan-status" id="plan-status" role="status" aria-live="polite">
@@ -471,13 +502,15 @@ body.zoom-low .fuel-label{display:none}
         <div class="results-route" id="results-route"></div>
         <div class="route-main"><span class="route-time" id="route-time">—</span><span class="route-dist" id="route-dist">—</span></div>
         <div class="route-via" id="route-via"></div>
+        <div class="distance-line" id="distance-line"></div>
         <div class="route-basis">Times are free-flow, no traffic</div>
       </div>
       <div class="alt-cards" id="alt-cards" role="group" aria-label="Route alternatives"></div>
       <div class="fuel-card">
-        <div class="fuel-card-head"><svg viewBox="0 0 24 24" fill="none"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9l3 3v5a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L19 6M7 7h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Cheapest fuel plan</div>
+        <div class="fuel-card-head"><svg viewBox="0 0 24 24" fill="none"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9l3 3v5a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L19 6M7 7h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fuel-card-head">Balanced fuel plan</span></div>
         <div class="hero-pay" id="hero-pay">Pay —</div>
         <div class="savings" id="savings"></div>
+        <div class="strategy-table" id="strategy-table"></div>
         <div class="fuel-grid">
           <div class="fuel-stat"><div class="k">Fuel stops</div><div class="v" id="stop-count">—</div><div class="s" id="stop-sub">recommended stops</div></div>
           <div class="fuel-stat"><div class="k">Fuel purchased</div><div class="v" id="fuel-bought">—</div><div class="s">bought en route</div></div>
@@ -506,7 +539,7 @@ body.zoom-low .fuel-label{display:none}
     <section class="details" id="details" aria-label="Route details">
       <div class="timeline" id="timeline"><div class="empty">Planning Dallas → Chicago…</div></div>
     </section>
-    <div class="panel-foot">Demo prices — not live. OPIS snapshot dataset; see “How this plan was computed”.</div>
+    <div class="panel-foot">OPIS snapshot dataset — fuel type &amp; observation date not specified in source; demo prices, not live.</div>
   </div>
 </aside>
 
@@ -560,7 +593,7 @@ body.zoom-low .fuel-label{display:none}
     <div><div class="k">Fuel stops</div><div class="v" id="arr-stops">—</div></div>
     <div><div class="k">Tank remaining</div><div class="v" id="arr-left">—</div></div>
   </div>
-  <div class="arrival-strategy">Detour-aware DP optimizer · cheapest-fuel plan</div>
+  <div class="arrival-strategy" id="arrival-strategy">Detour-aware DP optimizer · Balanced plan</div>
   <button class="btn btn-primary" id="arrival-done" type="button">Done</button>
 </div>
 
@@ -574,7 +607,9 @@ const MI_M = 1609.344;
 let map = null, current = null, geom = null, steps = [], activeStop = -1, filterMode = "all", detailsOpen = true;
 let baseLayers = [], casingLine = null, coreLine = null, travelledLine = null, remainingLine = null, startMarker = null, finishMarker = null, puckMarker = null, altLines = [];
 let stopMarkers = new Map(), stopConnectors = new Map(), gapLine = null, routeAnim = 0, inFlight = false;
-const planState = {excluded: new Set(), safePlan: false, lastBody: null, lastFailedCorridor: null, prevSpend: null, skipLabel: null, health: null};
+const planState = {excluded: new Set(), strategy: "balanced", tankMode: "range", lastBody: null, lastFailedCorridor: null, prevSpend: null, skipLabel: null, health: null};
+const STRATEGY_LABELS = {cheapest: "Cheapest", fewest_stops: "Fewest stops", balanced: "Balanced"};
+const STRATEGY_SUBS = {cheapest: "Cheapest: minimum money spent at stops — may arrive nearly empty and use micro-stops.", fewest_stops: "Fewest stops: fewest refueling stops first, then cheapest among those.", balanced: "Balanced: keeps a 10% arrival reserve, avoids micro-stops ($8 per stop + detour-time cost), no purchases under 3 gal."};
 let userPlanned = false;
 /* Explicit app state machine:
    idle → validating → geocoding → routing → optimizing → ready
@@ -614,7 +649,7 @@ function setPhase(phase, failureKind){
   const btn = $("#plan");
   if(btn) btn.disabled = PHASES.includes(phase);
   $("#plan-text").textContent = PHASES.includes(phase)
-    ? PHASE_LABELS[phase] : "Find my cheapest fuel stops";
+    ? PHASE_LABELS[phase] : "Find my fuel stops";
   const startBtn = $("#start-nav");
   if(startBtn) startBtn.disabled = PHASES.includes(phase);
 }
@@ -785,9 +820,12 @@ function endpointMarkers(data){
 function fuelPumpSvg(){return '<svg viewBox="0 0 24 24" fill="none"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9l3 3v5a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L19 6M7 7h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
 function detourText(s){
   const d=fmt1(s.detour_miles_round_trip);
-  return s.coordinate_precision==="city_centroid"
-    ? "≈"+d+" mi detour (city-center estimate)"
-    : d+" mi detour (straight-line est.)";
+  const disp=s.detour_display||{};
+  if(disp.basis==="city_centroid_estimate")
+    return "≈"+fmtInt(disp.min_miles)+"–"+fmtInt(disp.max_miles)+" mi detour (estimate)";
+  if(disp.basis==="road_network"||s.detour_source==="road_network")
+    return d+" mi detour (road network)";
+  return d+" mi detour (estimate)";
 }
 function marginalText(s){
   if(s.marginal_saving_usd==null) return "Required — no feasible plan without this stop";
@@ -795,7 +833,7 @@ function marginalText(s){
   return "Removing this stop costs +"+fmtMoney(s.marginal_saving_usd);
 }
 function stopPopup(s,i){
-  const approx=s.coordinate_precision==="city_centroid"?' · approx. location (city center)':'';
+  const approx=' · '+esc(s.coordinate_confidence||(s.coordinate_precision==="city_centroid"?'Approximate city-level':'Verified POI'));
   const after=s.fuel_after_refuelling_gallons!=null?Number(s.fuel_after_refuelling_gallons):Number(s.fuel_on_arrival_gallons||0)+Number(s.gallons_bought||0);
   const why=current?whyStop(s,i,current):"";
   const addr=s.address?'<div class="pp-meta">'+esc(titleCase(s.address))+'</div>':"";
@@ -876,6 +914,32 @@ function renderAlternatives(data){
     wrap.appendChild(b);
   });
 }
+function renderStrategyTable(data){
+  const wrap=$("#strategy-table");
+  const comp=data.strategy_comparison||{};
+  const order=["cheapest","fewest_stops","balanced"];
+  let rows="";
+  order.forEach(key=>{
+    const e=comp[key];
+    if(!e) return;
+    const sel=data.strategy===key;
+    const rec=key==="balanced"?' <span class="rec-badge">RECOMMENDED</span>':"";
+    if(!e.feasible){
+      rows+='<tr data-strategy="'+key+'"'+(sel?' class="selected"':"")+'><td>'+STRATEGY_LABELS[key]+rec+'</td><td colspan="4">No feasible plan</td></tr>';
+      return;
+    }
+    rows+='<tr data-strategy="'+key+'"'+(sel?' class="selected"':"")+'><td>'+STRATEGY_LABELS[key]+rec+'</td><td>'+fmtMoney(e.en_route_spend_usd)+'</td><td>'+fmtInt(e.stops)+'</td><td>'+fmtInt(e.planned_miles)+' mi</td><td>'+fmt1(e.arrival_fuel_gallons)+' gal</td></tr>';
+  });
+  wrap.innerHTML='<table aria-label="Strategy comparison"><thead><tr><th>Plan style</th><th>Pay</th><th>Stops</th><th>Planned</th><th>Arrive with</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  wrap.querySelectorAll("tr[data-strategy]").forEach(row=>{
+    row.addEventListener("click",()=>{
+      const key=row.dataset.strategy;
+      if(key===planState.strategy) return;
+      setStrategy(key);
+      plan({});
+    });
+  });
+}
 function renderFuelChart(data){
   const wrap=$("#fuel-chart");
   const tank=Number(data.parameters.tank_gallons||50);
@@ -911,7 +975,9 @@ function renderHowComputed(data){
   const recon=initial+Number(t.gallons_purchased||0)-Number(t.gallons_consumed||0);
   const health=planState.health;
   const rows=[
-    ["Method","Stop sequence optimal on a 0.1-gallon grid under the straight-line detour model; purchases refined continuously; centroid stops labeled approximate. Detour-aware DP optimizer."],
+    ["Method","Stop sequence optimal on a 0.1-gallon grid under the corridor detour model; purchases refined continuously; centroid stops labeled approximate. Detour-aware DP optimizer."],
+    ["Strategy",esc(STRATEGY_LABELS[data.strategy]||data.strategy||"Cheapest")+" — "+esc(STRATEGY_SUBS[data.strategy]||"")],
+    ["Distance",fmtInt(t.base_route_miles)+" mi route + "+fmt1(t.detour_miles_total)+" mi detours = "+fmtInt(t.planned_miles)+" mi planned. Legs: "+(data.legs||[]).map(l=>fmtInt(l.planned_miles)+" mi"+(l.tight?" (tight)":"")).join(" · ")+"."],
     ["Stations considered",fmtInt(m.candidate_stations_considered||0)+" candidates within the corridor · "+fmtInt(m.alternatives_considered||1)+" route alternative"+((m.alternatives_considered||1)===1?"":"s")+" compared"],
     ["External calls",fmtInt(calls.geocodes||0)+" geocode"+((calls.geocodes||0)===1?"":"s")+" · "+fmtInt(calls.routes||0)+" routing call"+((calls.routes||0)===1?"":"s")+" (alternatives in the same call) · plan cache: "+esc(String(m.cache||"—"))+" · "+fmtInt(m.response_time_ms||0)+" ms"],
     ["Fuel used",fmt1(t.gallons_consumed)+" gal burned over the trip · "+fmt1(t.fuel_remaining_on_arrival_gallons)+" gal left on arrival"+(Number(data.parameters.arrival_reserve_gallons||0)>0?(" ("+fmt1(data.parameters.arrival_reserve_gallons)+" gal reserve kept)"):"")+"."],
@@ -919,8 +985,8 @@ function renderHowComputed(data){
     ["Savings math","Filling to full at these same stops would spend "+fmtMoney(t.fillup_baseline_spend_usd)+" and arrive with "+fmt1(t.fillup_baseline_arrival_gallons)+" gal (leftover credit "+fmtMoney(t.baseline_leftover_credit_usd)+"). This plan arrives with "+fmt1(t.fuel_remaining_on_arrival_gallons)+" gal (credit "+fmtMoney(t.leftover_credit_usd)+"). Like-for-like saving "+fmtMoney(t.savings_vs_fillup_usd)+" ("+Number(t.savings_vs_fillup_pct||0).toFixed(1)+"%); spend-only difference "+fmtMoney(t.spend_saving_vs_fillup_usd)+"."],
     ["Reconciliation",fmt1(initial)+" gal start + "+fmt1(t.gallons_purchased)+" bought − "+fmt1(t.gallons_consumed)+" consumed = "+fmt1(recon)+" gal on arrival (reported "+fmt1(t.fuel_remaining_on_arrival_gallons)+")."],
     ["Stop coordinates",fmtInt(poi)+" stop"+(poi===1?"":"s")+" at exact truck-stop locations · "+fmtInt(centroid)+" at city-center estimates (labeled approximate; detours shown with ≈)."],
-    ["Price source",esc(m.price_source||"OPIS dataset supplied with the assignment")+" Demo prices — not live."],
-    ["Detour model","Detours are straight-line distances from the route to each station; detour fuel is included in the plan. Real road detours may differ."],
+    ["Price source",esc(m.price_source||"OPIS snapshot dataset — fuel type & observation date not specified in source; demo prices, not live.")],
+    ["Detour model",data.detour_source==="road_network"?"Recommended stops' detours re-measured on the road network (route point → station → route point) and the plan re-checked feasible with them; detour fuel is included.":"Corridor estimate detours (2 × straight-line distance); detour fuel is included. "+(data.detour_fallback?"Road-network detours would break this plan's feasibility, so estimates are shown.":"Road-network detours are adopted when they keep the plan feasible.")],
     ["Assumptions",esc(data.parameters.assumption||"")],
     ["API",health?("Live · "+fmtInt(health.stations_geocoded)+" routable stations of "+fmtInt(health.stations_loaded)+" loaded"):"Checking…"],
   ];
@@ -934,7 +1000,10 @@ function renderSummary(data){
   $("#route-time").textContent=fmtDuration(r.duration_minutes!=null?r.duration_minutes/60:r.duration_hours);
   $("#route-dist").textContent=fmtInt(r.distance_miles)+" mi";
   $("#route-via").textContent=viaRoads(data)+" · "+t.stops+" fuel stop"+(t.stops===1?"":"s");
+  $("#distance-line").textContent=fmtInt(t.base_route_miles)+" mi route + "+fmt1(t.detour_miles_total)+" mi detours = "+fmtInt(t.planned_miles)+" mi planned";
+  $("#fuel-card-head").textContent=(STRATEGY_LABELS[data.strategy]||"Cheapest")+" fuel plan";
   renderAlternatives(data);
+  renderStrategyTable(data);
   $("#hero-pay").innerHTML="Pay "+fmtMoney(t.en_route_spend_usd)+" <small>at "+fmtInt(t.stops)+" stop"+(t.stops===1?"":"s")+"</small>";
   const save=$("#savings");
   if(!data.fuel_stops.length){save.className="savings zero"; save.textContent="No stops needed — one tank covers this route.";}
@@ -1007,6 +1076,8 @@ function renderTimeline(data){
     }else if(ev.type==="dest"){
       const row=rowEl("dest",svgIcon('<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z" fill="currentColor"/>',true),esc(shortLabel(data.finish)),"Arrive with "+fmt1(data.totals.fuel_remaining_on_arrival_gallons)+" gal left",fmtInt(data.totals.miles_driven_incl_detours)+" mi",()=>map&&map.flyTo([data.finish.latitude,data.finish.longitude],13,{duration:.7}));
       if(Number(data.totals.fuel_remaining_on_arrival_gallons||0)<2) row.querySelector(".t-body").appendChild(emptyBadge());
+      const lastLeg=(data.legs||[])[(data.legs||[]).length-1];
+      if(lastLeg&&lastLeg.tight){const tb=document.createElement("div"); tb.innerHTML='<span class="tight-badge">Tight leg — little margin</span>'; row.querySelector(".t-body").appendChild(tb);}
       wrap.appendChild(row);
     }else if(ev.type==="group"){
       const g=ev.group;
@@ -1033,7 +1104,8 @@ function renderTimeline(data){
       const after=st.fuel_after_refuelling_gallons!=null?Number(st.fuel_after_refuelling_gallons):Math.min(tank,Number(st.fuel_on_arrival_gallons||0)+Number(st.gallons_bought||0));
       const arrPct=clamp(Number(st.fuel_on_arrival_gallons||0)/tank*100,0,100), buyPct=clamp(Number(st.gallons_bought||0)/tank*100,0,100-arrPct);
       const approx=st.coordinate_precision==="city_centroid";
-      const title="Fuel stop "+(i+1)+" — "+esc(titleCase(st.name))+(approx?'<span class="approx-badge">approx. location</span>':"");
+      const confBadge=approx?'<span class="approx-badge">Approximate city-level</span>':'<span class="conf-badge">Verified POI</span>';
+      const title="Fuel stop "+(i+1)+" — "+esc(titleCase(st.name))+confBadge;
       const row=rowEl("fuel",fuelPumpSvg(),title,esc(titleCase(st.city))+", "+esc(st.state)+" · $"+Number(st.price_per_gallon).toFixed(2)+"/gal",fmtInt(st.mile_marker)+" mi",()=>selectStop(i,true));
       row.dataset.stopIndex=i;
       const body=row.querySelector(".t-body");
@@ -1041,6 +1113,7 @@ function renderTimeline(data){
       buy.innerHTML="Buy "+fmt1(st.gallons_bought)+" gal · "+fmtMoney(st.cost_usd);
       body.appendChild(buy);
       const why=document.createElement("div"); why.className="t-why"; why.innerHTML=whyStop(st,i,data); body.appendChild(why);
+      if(st.tight_leg_in){const tb=document.createElement("div"); tb.innerHTML='<span class="tight-badge">Tight leg — little margin</span>'; body.appendChild(tb);}
       if(Number(st.fuel_on_arrival_gallons||0)<2) body.appendChild(emptyBadge());
       const det=document.createElement("details"); det.className="t-details";
       const detBody=document.createElement("div"); detBody.className="t-det-body";
@@ -1233,6 +1306,8 @@ function updateUrl(body){
     params.set("range",String(body.range_miles));
     params.set("mpg",String(body.mpg));
     params.set("corridor",String(body.corridor_miles));
+    if(body.strategy) params.set("strategy",body.strategy);
+    if(body.tank_gallons!=null){params.set("tank",String(body.tank_gallons)); params.set("startpct",String(body.starting_fuel_pct));}
     history.replaceState(null,"",location.pathname+"?"+params.toString());
   }catch(e){}
 }
@@ -1264,20 +1339,25 @@ async function plan(opts){
   setPhase("geocoding");
   app.timers.push(setTimeout(()=>{if(inFlight)setPhase("routing");},900));
   app.timers.push(setTimeout(()=>{if(inFlight)setPhase("optimizing");},2400));
-  const safe=planState.safePlan;
   const body={
     start:start,finish:finish,
-    range_miles:parseFloat($("#range-num").value||$("#range").value),
     mpg:parseFloat($("#mpg-num").value||$("#mpg").value),
     corridor_miles:parseFloat($("#corridor-num").value||$("#corridor").value),
-    initial_fuel_fraction:parseFloat($("#initial-fuel").value)/100,
-    arrival_reserve_gallons:safe?5:parseFloat($("#reserve").value),
+    arrival_reserve_gallons:parseFloat($("#reserve").value),
+    strategy:planState.strategy,
     geometry:"simplified"
   };
+  if(planState.tankMode==="tank"){
+    body.tank_gallons=parseFloat($("#tank-num").value||$("#tank-gal-in").value);
+    body.starting_fuel_pct=parseFloat($("#initial-fuel").value);
+    body.range_miles=body.tank_gallons*body.mpg;
+  }else{
+    body.range_miles=parseFloat($("#range-num").value||$("#range").value);
+    body.initial_fuel_fraction=parseFloat($("#initial-fuel").value)/100;
+  }
   if(gpsStart) body.start_label="Your location";
   else if(selectedCoords.start&&selectedCoords.start.label===startText) body.start_label=selectedCoords.start.label;
   if(selectedCoords.finish&&selectedCoords.finish.label===finishText) body.finish_label=selectedCoords.finish.label;
-  if(safe){body.min_stop_arrival_gallons=2; body.min_purchase_gallons=5; body.stop_penalty_usd=3;}
   if(planState.excluded.size) body.exclude_station_ids=Array.from(planState.excluded);
   if(opts.routeIndex!=null) body.route_index=opts.routeIndex;
   planState.lastBody=body;
@@ -1323,20 +1403,43 @@ function paintSlider(el){
   el.style.background="linear-gradient(90deg,#1a73e8 "+pct+"%,#dadce0 "+pct+"%)";
 }
 function updateVehicle(){
-  const range=parseFloat($("#range").value), mpg=parseFloat($("#mpg").value), corr=parseFloat($("#corridor").value);
+  const mpg=parseFloat($("#mpg").value), corr=parseFloat($("#corridor").value);
   const initPct=parseFloat($("#initial-fuel").value), reserve=parseFloat($("#reserve").value);
+  const tankMode=planState.tankMode==="tank";
+  const tankGal=tankMode?parseFloat($("#tank-gal-in").value):parseFloat($("#range").value)/mpg;
+  const range=tankMode?tankGal*mpg:parseFloat($("#range").value);
   $("#initial-fuel-val").textContent=fmtInt(initPct); $("#reserve-val").textContent=(Math.round(reserve*10)/10).toString();
-  $("#tank-gal").textContent=fmt1(range/mpg)+" gal";
+  $("#tank-line").innerHTML=tankMode
+    ? "Range = <b>"+fmtInt(range)+" mi</b> (tank × mpg)"
+    : "Tank = <b>"+fmt1(tankGal)+" gal</b> (range ÷ mpg)";
   ["range","mpg","corridor"].forEach(id=>{
     const num=$("#"+id+"-num"), slider=$("#"+id);
     if(document.activeElement!==num) num.value=slider.value;
   });
-  let summary=fmtInt(range)+" mi range · "+(Math.round(mpg*10)/10)+" mpg · "+(Math.round(corr*10)/10)+" mi detour";
+  const tankNum=$("#tank-num"), tankSlider=$("#tank-gal-in");
+  if(document.activeElement!==tankNum) tankNum.value=tankSlider.value;
+  let summary=tankMode
+    ? fmt1(tankGal)+" gal tank · "+(Math.round(mpg*10)/10)+" mpg · "+fmtInt(range)+" mi range"
+    : fmtInt(range)+" mi range · "+(Math.round(mpg*10)/10)+" mpg · "+(Math.round(corr*10)/10)+" mi detour";
   if(initPct<100) summary+=" · "+fmtInt(initPct)+"% start";
-  if(planState.safePlan) summary+=" · Safe plan";
-  else if(reserve>0) summary+=" · "+(Math.round(reserve*10)/10)+" gal reserve";
+  summary+=" · "+(STRATEGY_LABELS[planState.strategy]||"Balanced");
+  if(reserve>0) summary+=" · "+(Math.round(reserve*10)/10)+" gal reserve";
   $("#vehicle-summary").textContent=summary;
-  ["range","mpg","corridor","initial-fuel","reserve"].forEach(id=>paintSlider($("#"+id)));
+  ["range","mpg","corridor","initial-fuel","reserve","tank-gal-in"].forEach(id=>paintSlider($("#"+id)));
+}
+function setStrategy(key){
+  planState.strategy=key;
+  $$("[data-strategy]").forEach(b=>b.classList.toggle("active",b.dataset.strategy===key));
+  $("#strategy-sub").textContent=STRATEGY_SUBS[key]||"";
+  updateVehicle();
+}
+function setTankMode(mode){
+  planState.tankMode=mode;
+  $("#mode-range").classList.toggle("active",mode==="range");
+  $("#mode-tank").classList.toggle("active",mode==="tank");
+  $("#range-row").style.display=mode==="range"?"":"none";
+  $("#tank-row").style.display=mode==="tank"?"":"none";
+  updateVehicle();
 }
 function setSlider(id,val){const el=$("#"+id); el.value=val; updateVehicle();}
 function setRangeValue(val){
@@ -1646,6 +1749,7 @@ function exitNav(fit=true){
 function arrive(){
   nav.arrived=true; nav.playing=false; setPauseIcon(); setPhase("completed"); updateNavUI(performance.now());
   const t=current.totals;
+  $("#arrival-strategy").textContent="Detour-aware DP optimizer · "+(STRATEGY_LABELS[current.strategy]||"Balanced")+" plan";
   $("#arrival-text").textContent="You reached "+shortLabel(current.finish)+" after "+fmtDuration(current.route.duration_hours)+" and "+fmtInt(t.miles_driven_incl_detours)+" mi (incl. detours).";
   $("#arr-trip").textContent=fmtMoney(t.consumption_cost_usd);
   $("#arr-spend").textContent=fmtMoney(t.fuel_cost_usd);
@@ -1838,9 +1942,17 @@ function bindEvents(){
       updateVehicle(); markInputsChanged();
     });
   });
-  $("#safe-plan").addEventListener("change",()=>{
-    planState.safePlan=$("#safe-plan").checked;
-    $("#reserve").disabled=planState.safePlan;
+  $$("[data-strategy]").forEach(b=>b.addEventListener("click",()=>{
+    if(b.dataset.strategy===planState.strategy) return;
+    setStrategy(b.dataset.strategy);
+    if(current) plan({}); else markInputsChanged();
+  }));
+  $("#mode-range").addEventListener("click",()=>{if(planState.tankMode!=="range"){setTankMode("range"); markInputsChanged();}});
+  $("#mode-tank").addEventListener("click",()=>{if(planState.tankMode!=="tank"){setTankMode("tank"); markInputsChanged();}});
+  $("#tank-gal-in").addEventListener("input",()=>{updateVehicle(); markInputsChanged();});
+  $("#tank-num").addEventListener("input",()=>{
+    const v=parseFloat($("#tank-num").value);
+    if(!isNaN(v)) $("#tank-gal-in").value=clamp(v,5,200);
     updateVehicle(); markInputsChanged();
   });
   $("#copy-link").addEventListener("click",async()=>{
@@ -1877,7 +1989,7 @@ function bindEvents(){
   window.addEventListener("resize",()=>{if(map)setTimeout(()=>map.invalidateSize(),80);});
 }
 window.__rf={
-  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0,gpsActive:gps.active,gpsState:gps.state,gpsFollowing:gps.following,gpsPos:gps.pos,gpsOrigin:gps.originSelected,navGpsMode:nav.gpsMode,userPlanned:userPlanned,safePlan:planState.safePlan,excluded:Array.from(planState.excluded),follow:nav.follow,zoom:map?map.getZoom():null,chartPresent:!!document.querySelector('#fuel-chart svg'),gapDrawn:!!gapLine,alternatives:current?(current.alternatives||[]).length:0,selectedRouteIndex:current?current.selected_route_index:null,savings:current?current.totals.savings_vs_fillup_usd:null,savingsPct:current?current.totals.savings_vs_fillup_pct:null,heroText:(document.querySelector('#hero-pay')||{}).textContent||'',suggestStart:suggestState.start.items.length,suggestFinish:suggestState.finish.items.length,selectedStart:selectedCoords.start,selectedFinish:selectedCoords.finish,phase:app.phase,failure:app.failure,stale:app.stale,plannedAt:app.plannedAt,activeStop:activeStop,inFlight:inFlight,plan:current?{start:current.start.query,finish:current.finish.query,totals:current.totals,stops:current.fuel_stops.map(s=>({name:s.name,city:s.city,price:s.price_per_gallon,bought:s.gallons_bought,cost:s.cost_usd,arrival:s.fuel_on_arrival_gallons,after:s.fuel_after_refuelling_gallons,mile:s.mile_marker})),parameters:current.parameters,durationMinutes:current.route.duration_minutes,distanceMiles:current.route.distance_miles,cache:current.meta&&current.meta.cache}:null};},
+  state:function(){return {hasPlan:!!current,baseLayer:window.__baseLayer,navActive:nav.active,navPlaying:nav.playing,progress:nav.progress,remaining:geom?Math.max(0,geom.distanceMiles-nav.progress):null,speed:nav.speed,refuelling:!!nav.refuel,arrived:nav.arrived,steps:steps.length,stops:current?current.fuel_stops.length:0,gpsActive:gps.active,gpsState:gps.state,gpsFollowing:gps.following,gpsPos:gps.pos,gpsOrigin:gps.originSelected,navGpsMode:nav.gpsMode,userPlanned:userPlanned,safePlan:planState.strategy==="balanced",strategy:planState.strategy,tankMode:planState.tankMode,excluded:Array.from(planState.excluded),follow:nav.follow,zoom:map?map.getZoom():null,chartPresent:!!document.querySelector('#fuel-chart svg'),gapDrawn:!!gapLine,alternatives:current?(current.alternatives||[]).length:0,selectedRouteIndex:current?current.selected_route_index:null,savings:current?current.totals.savings_vs_fillup_usd:null,savingsPct:current?current.totals.savings_vs_fillup_pct:null,heroText:(document.querySelector('#hero-pay')||{}).textContent||'',suggestStart:suggestState.start.items.length,suggestFinish:suggestState.finish.items.length,selectedStart:selectedCoords.start,selectedFinish:selectedCoords.finish,phase:app.phase,failure:app.failure,stale:app.stale,plannedAt:app.plannedAt,activeStop:activeStop,inFlight:inFlight,plan:current?{start:current.start.query,finish:current.finish.query,strategy:current.strategy,comparison:current.strategy_comparison,warnings:(current.warnings||[]).map(w=>w.code),legs:current.legs,detourSource:current.detour_source,detourFallback:current.detour_fallback,totals:current.totals,stops:current.fuel_stops.map(s=>({name:s.name,city:s.city,price:s.price_per_gallon,bought:s.gallons_bought,cost:s.cost_usd,arrival:s.fuel_on_arrival_gallons,after:s.fuel_after_refuelling_gallons,mile:s.mile_marker})),parameters:current.parameters,durationMinutes:current.route.duration_minutes,distanceMiles:current.route.distance_miles,cache:current.meta&&current.meta.cache}:null};},
   projectOnRoute:projectOnRoute,toggleMyLocation:toggleMyLocation,pointAtMiles:function(mi){return pointAtMiles(mi).latlng;},
   seekNav:function(mi){if(!nav.active||!geom)return; nav.progress=clamp(Number(mi||0),0,geom.distanceMiles); nav.completed=new Set(current.fuel_stops.map((s,i)=>i).filter(i=>Number(current.fuel_stops[i].mile_marker||0)<nav.progress)); nav.refuel=null; nav.arrived=false; updateNavLines(); updateCamera(performance.now(),true); updateNavUI(performance.now());},
   startNav:startNav,exitNav:exitNav,plan:plan,setBaseLayer:setBaseLayer,selectStop:selectStop,whyStop:function(i){return current?whyStop(current.fuel_stops[i],i,current):null;}
@@ -1893,6 +2005,10 @@ initMap(); bindEvents(); updateVehicle(); updateGpsBtn(); checkHealth();
     if(!isNaN(range)) setRangeValue(clamp(range,50,1500));
     if(!isNaN(mpg)) setSlider("mpg",clamp(mpg,3,40));
     if(!isNaN(corridor)) setSlider("corridor",clamp(corridor,1,25));
+    const strat=params.get("strategy");
+    if(strat&&STRATEGY_LABELS[strat]) setStrategy(strat);
+    const tank=parseFloat(params.get("tank"));
+    if(!isNaN(tank)){setTankMode("tank"); $("#tank-gal-in").value=clamp(tank,5,200); $("#tank-num").value=clamp(tank,5,200); const sp=parseFloat(params.get("startpct")); if(!isNaN(sp)) setSlider("initial-fuel",clamp(sp,0,100)); updateVehicle();}
     plan({});
   }else plan({auto:true});
 })();
